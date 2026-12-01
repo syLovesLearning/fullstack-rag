@@ -53,6 +53,26 @@ def _check_line_limits() -> int:
     return 0
 
 
+def _check_api_spec_drift() -> int:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from gen_code_index import scan_python_file  # noqa: PLC0415
+
+    spec_text = (ROOT / "docs" / "API_SPEC.md").read_text(encoding="utf-8")
+    missing: list[str] = []
+    for py_file in sorted((BACKEND / "src").rglob("*.py")):
+        if py_file.name == "__init__.py":
+            continue
+        _, _, _, routes = scan_python_file(py_file)
+        for method, path, _ in routes:
+            if path not in spec_text:
+                missing.append(f"{method} {path} ({py_file.name})")
+    if missing:
+        print(f"[失败] 发现未登记到 docs/API_SPEC.md 的路由（文档漂移）: {', '.join(missing)}")
+        return 1
+    print("[通过] 全部后端 HTTP 路由均已在 docs/API_SPEC.md 登记")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fullstack RAG 跨平台统一门禁脚本")
     parser.add_argument("--fast", action="store_true", help="跳过前端 build，仅跑 pytest + type-check + 行数门禁")
@@ -69,6 +89,8 @@ def main() -> int:
     if not args.fast and _run([pnpm, "build"], FRONTEND) != 0:
         return 1
     if _check_line_limits() != 0:
+        return 1
+    if _check_api_spec_drift() != 0:
         return 1
     if _run([py, "scripts/gen_code_index.py"], ROOT) != 0:
         return 1
