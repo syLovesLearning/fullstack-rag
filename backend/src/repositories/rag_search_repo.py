@@ -157,3 +157,21 @@ class RagSearchMixin:
             await cur.execute(sql, params)
             row = await cur.fetchone()
             return dict(row) if row else None
+
+    async def fetch_adjacent_chunks(
+        self, pairs: list[tuple[UUID, int]]
+    ) -> dict[tuple[UUID, int], str]:
+        """007：单条 SQL 批量查询相邻切片文本，自动忽略负索引。"""
+        valid = [(d, i) for d, i in dict.fromkeys(pairs) if i >= 0]
+        if not valid:
+            return {}
+        sql = """
+            SELECT c.doc_id, c.chunk_index, c.content
+            FROM rag_chunks c
+            JOIN (
+                SELECT unnest(%s::uuid[]) AS doc_id, unnest(%s::int[]) AS chunk_index
+            ) p ON c.doc_id = p.doc_id AND c.chunk_index = p.chunk_index;
+        """
+        async with self._pool.connection() as conn, conn.cursor() as cur:
+            await cur.execute(sql, ([d for d, _ in valid], [i for _, i in valid]))
+            return {(r["doc_id"], int(r["chunk_index"])): str(r["content"]) for r in await cur.fetchall()}

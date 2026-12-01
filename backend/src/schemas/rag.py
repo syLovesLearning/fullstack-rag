@@ -46,6 +46,8 @@ class AskRequest(BaseModel):
     auto_mcp_fallback: bool = False
     # 003：是否对四路融合候选做 Rerank 精排（默认关闭，保持旧行为；无 RERANK_BASE_URL 时走本地降级）
     enable_rerank: bool = False
+    # 007：是否开启相邻切片扩窗（默认关闭）
+    enable_context_window: bool = False
 
 
 class SourceChunk(BaseModel):
@@ -61,6 +63,7 @@ class SourceChunk(BaseModel):
     law_link_score: float | None = None
     linked_articles: list[str] = Field(default_factory=list)
     content: str
+    context_text: str | None = None
 
 
 class PkulawHit(BaseModel):
@@ -113,6 +116,8 @@ class RetrieveResponse(BaseModel):
     rewritten_query: str | None = None
     refused: bool = False
     mcp_fallback_triggered: bool = False
+    # 007：多轮累积案情槽位
+    case_slots: dict[str, str] = Field(default_factory=dict)
 
 
 class AskResponse(RetrieveResponse):
