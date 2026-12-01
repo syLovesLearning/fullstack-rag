@@ -7,14 +7,16 @@ import {
 import CaseTableView from '../components/CaseTableView.vue'
 import ChunkInspector from '../components/ChunkInspector.vue'
 import EvalManager from '../components/EvalManager.vue'
+import LawCaseGraphView from '../components/LawCaseGraphView.vue'
 import RetrievalComparePanel from '../components/RetrievalComparePanel.vue'
 import TracePanel from '../components/TracePanel.vue'
 
 const props = defineProps<{ token: string }>()
-type NavKey = 'hit' | 'cases' | 'chunks' | 'eval'
+type NavKey = 'hit' | 'cases' | 'graph' | 'chunks' | 'eval'
 const NAV_ITEMS: { key: NavKey; title: string; desc: string }[] = [
   { key: 'hit', title: '双路问答 & Trace', desc: 'Vector + BM25 + 溯源' },
   { key: 'cases', title: '案例台账总览', desc: '诉求 / 结果 / 胜败筛选' },
+  { key: 'graph', title: '法条→案例图谱', desc: '实体法条关联与裁判下钻' },
   { key: 'chunks', title: '切片检视器', desc: '检查结构化分块质量' },
   { key: 'eval', title: '测试集与评测门禁', desc: '命中率回归基线' },
 ]
@@ -64,10 +66,8 @@ async function handleDelete(docId: string) {
   await refreshDocs()
 }
 
-function inspectDoc(doc: RagDocument) {
-  inspectedDoc.value = doc
-  activeNav.value = 'chunks'
-}
+function inspectDoc(doc: RagDocument) { inspectedDoc.value = doc; activeNav.value = 'chunks' }
+function jumpToAsk(prompt: string) { question.value = prompt; activeNav.value = 'hit' }
 
 async function runQuery(mode: 'retrieve' | 'ask') {
   const q = question.value.trim()
@@ -160,6 +160,7 @@ onUnmounted(() => { if (pollTimer !== null) clearInterval(pollTimer) })
         <RetrievalComparePanel :sources="sources" :pkulaw-sources="pkulawSources" :enable-pkulaw="enablePkulaw" />
       </template>
       <CaseTableView v-else-if="activeNav === 'cases'" :token="token" :docs="docs" :on-refresh="refreshDocs" :on-inspect="inspectDoc" />
+      <LawCaseGraphView v-else-if="activeNav === 'graph'" :token="token" @ask-law="jumpToAsk" />
       <ChunkInspector v-else-if="activeNav === 'chunks'" :token="token" :doc="inspectedDoc" />
       <EvalManager v-else :token="token" :docs="docs" :search-mode="searchMode" :top-k="topK" />
     </main>

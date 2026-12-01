@@ -7,7 +7,7 @@
 | File | Exports | Internal Deps | Summary |
 | :--- | :--- | :--- | :--- |
 | `backend/src/api/auth.py` | dev_login, register, login, get_me, passcode_login, get_auth_mode | src.api.deps, src.config, src.repositories.user_repo, src.schemas.auth | 鉴权接口：支持开发一键登录、个人密钥门禁、正式注册与密码登录。 |
-| `backend/src/api/cases.py` | reextract_document | src.api.deps, src.config, src.repositories.rag_repo, src.schemas.auth, src.schemas.rag | 案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）单条重试接口。 |
+| `backend/src/api/cases.py` | get_law_graph, reextract_document | src.api.deps, src.config, src.repositories.rag_repo, src.schemas.auth, src.schemas.law_graph, src.schemas.rag, src.services.law_graph_service | 案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）与法条→案例关联图谱接口。 |
 | `backend/src/api/deps.py` | create_access_token, get_user_repo, get_rag_repo, get_eval_repo, get_pkulaw_client, get_ingest_service, get_rag_service, get_eval_service, get_current_auth, require_writable | src.config, src.infra.embeddings, src.infra.pkulaw_mcp, src.repositories.eval_repo, src.repositories.rag_repo, src.repositories.user_repo, src.schemas.auth, src.services.eval_service, src.services.ingest_service, src.services.rag_service | FastAPI 依赖注入装配与 JWT 鉴权。 |
 | `backend/src/api/eval.py` | list_eval_cases, create_eval_case, update_eval_case, delete_eval_case, generate_eval_cases, run_eval_suite | src.api.deps, src.repositories.eval_repo, src.schemas.auth, src.schemas.rag, src.services.eval_service | RAG 测试集维护与批量命中率评测路由。 |
 | `backend/src/api/rag.py` | get_pkulaw_status, mcp_post_raw, mcp_fetch_data, list_documents, list_document_chunks, upload_document, delete_document, retrieve_chunks, ask_question | src.api.deps, src.config, src.infra.pkulaw_mcp, src.repositories.rag_repo, src.schemas.auth, src.schemas.rag, src.services.ingest_service, src.services.rag_service | RAG 路由：大文件流式上传、切片检视、召回命中测试、MCP 文书/内容获取接口与问答。 |
@@ -25,9 +25,11 @@
 | `backend/src/repositories/rag_search_repo.py` | RagSearchMixin | src.infra.tokenizer | RAG 多路检索查询 Mixin：pgvector 向量 / tsvector BM25 / 独立法条通道 / 法条→案例关联。 |
 | `backend/src/repositories/user_repo.py` | UserRepo | - | 用户与权限数据仓库（支持角色、分组与 PBKDF2 密码校验）。 |
 | `backend/src/schemas/auth.py` | AuthContext, DevLoginRequest, RegisterRequest, LoginRequest, PasscodeLoginRequest | - | 鉴权上下文与登录注册请求模型。 |
+| `backend/src/schemas/law_graph.py` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse | - | 004 法条→案例关联图谱与裁判逻辑下钻 Pydantic 模型。 |
 | `backend/src/schemas/rag.py` | DocumentOut, ChunkItem, AskRequest, SourceChunk, PkulawHit, McpFetchRequest, McpFetchResponse, TraceStep, RetrieveResponse, AskResponse, EvalCaseCreate, EvalCaseUpdate, EvalCaseOut, EvalGenerateRequest, McpRawPostRequest | - | RAG 检索 Trace、双路混合检索、法条→案例关联增强与评测集模型。 |
 | `backend/src/services/eval_service.py` | EvalService | src.config, src.repositories.eval_repo, src.repositories.rag_repo, src.schemas.rag, src.services.rag_service | 测试集自动生成（支持本地规则提取与 LLM 生成）及批量召回评测服务。 |
 | `backend/src/services/ingest_service.py` | IngestService | src.config, src.repositories.rag_repo | 基于 LlamaIndex 与 Markdown 标题结构的流式解析、切片与分批向量化入库服务。 |
+| `backend/src/services/law_graph_service.py` | LawGraphService | src.infra.law_linker, src.schemas.law_graph | 004 法条→案例关联图谱聚合服务（纯内存聚合，不依赖图数据库）。 |
 | `backend/src/services/rag_agent_helpers.py` | rewrite_query, compute_max_relevance, should_refuse, format_pkulaw_hits, generate_answer, resolve_guard_and_pkulaw | src.config, src.schemas.rag, src.services.rag_fusion | 002 Agentic RAG 辅助逻辑：多轮指代改写、相关性归一、低分拒答与 MCP 命中格式化。 |
 | `backend/src/services/rag_fusion.py` | chunk_reference, format_citations, fuse_rrf | src.infra.law_linker, src.schemas.rag | RAG 纯逻辑工具：引用标签提取、引用清单格式化与四路 RRF 融合。 |
 | `backend/src/services/rag_service.py` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_fusion, src.services.rerank_service | RAG 多路融合检索编排与 Trace 服务：融合见 rag_fusion，改写/拒答/MCP 兜底见 rag_agent_helpers，Rerank 精排见 rerank_service。 |
@@ -37,18 +39,19 @@
 
 | File | Exports / Component |
 | :--- | :--- |
-| `frontend/src/api/client.ts` | UserInfo, AuthResponse, apiUrl, apiRequest, fetchAuthMode, devLogin, passcodeLogin, loginUser, registerUser, fetchMe |
-| `frontend/src/api/ragClient.ts` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, listDocuments, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
 | `frontend/src/App.vue` | App |
+| `frontend/src/api/client.ts` | UserInfo, AuthResponse, apiUrl, apiRequest, fetchAuthMode, devLogin, passcodeLogin, loginUser, registerUser, fetchMe |
+| `frontend/src/api/lawGraphClient.ts` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse, fetchLawGraph |
+| `frontend/src/api/ragClient.ts` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, listDocuments, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
 | `frontend/src/components/CasePostRunnerView.vue` | CasePostRunnerView |
 | `frontend/src/components/CaseTableView.vue` | CaseTableView |
 | `frontend/src/components/ChunkInspector.vue` | ChunkInspector |
 | `frontend/src/components/EvalManager.vue` | EvalManager |
 | `frontend/src/components/LaborLawSpecialView.vue` | LaborLawSpecialView |
+| `frontend/src/components/LawCaseGraphView.vue` | LawCaseGraphView |
 | `frontend/src/components/McpInspector.vue` | McpInspector |
 | `frontend/src/components/PasscodeGate.vue` | PasscodeGate |
 | `frontend/src/components/RetrievalComparePanel.vue` | RetrievalComparePanel |
 | `frontend/src/components/TracePanel.vue` | TracePanel |
-| `frontend/src/data/pkulawPresets.ts` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
 | `frontend/src/main.ts` | - |
 | `frontend/src/views/RagWorkspaceView.vue` | RagWorkspaceView |

@@ -71,6 +71,7 @@
 | 方法 | 路径 | 权限 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/rag/documents/{doc_id}/reextract` | 可写角色 | 针对指定文书重新调用 LLM 抽取诉求-事实-法条-判项链、胜败倾向与诉讼成本并写回 `rag_documents` |
+| `GET` | `/api/v1/rag/law-graph` | 登录用户 | 聚合已就绪案例的实体法条锚点、胜败倾向分布及裁判逻辑链（支持 `limit_laws` 1~50、`limit_cases` 1~100），返回 `LawGraphResponse`（`{laws, cases, edges}`） |
 
 ## 5. 评测集与批量回归门禁（`api/eval.py`）
 

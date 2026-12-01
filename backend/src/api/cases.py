@@ -1,4 +1,4 @@
-"""案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）单条重试接口。"""
+"""案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）与法条→案例关联图谱接口。"""
 
 import json
 import re
@@ -7,11 +7,13 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from src.api.deps import get_rag_repo, require_writable
+from src.api.deps import get_current_auth, get_rag_repo, require_writable
 from src.config import settings
 from src.repositories.rag_repo import RagRepo
 from src.schemas.auth import AuthContext
+from src.schemas.law_graph import LawGraphResponse
 from src.schemas.rag import DocumentOut
+from src.services.law_graph_service import LawGraphService
 
 router = APIRouter(prefix="/api/v1/rag", tags=["rag-cases"])
 
@@ -54,6 +56,16 @@ def _normalize(obj: dict) -> tuple[list[str], list[str], str, str, dict]:
         "court_fee": str(obj.get("court_fee", "")).strip()[:80],
     }
     return [x["claim"] for x in claim_items], [x["outcome"] for x in claim_items if x["outcome"]], favor, str(obj.get("favor_reason", "")).strip()[:200], detail
+
+
+@router.get("/law-graph", response_model=LawGraphResponse)
+async def get_law_graph(
+    limit_laws: int = Query(default=12, ge=1, le=50),
+    limit_cases: int = Query(default=20, ge=1, le=100),
+    _auth: AuthContext = Depends(get_current_auth),
+    repo: RagRepo = Depends(get_rag_repo),
+) -> LawGraphResponse:
+    return await LawGraphService(repo).build_graph(limit_laws=limit_laws, limit_cases=limit_cases)
 
 
 @router.post("/documents/{doc_id}/reextract", response_model=DocumentOut)
