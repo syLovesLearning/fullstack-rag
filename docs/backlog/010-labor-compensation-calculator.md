@@ -1,6 +1,6 @@
 # 010-labor-compensation-calculator
 
-- **状态**：Draft（已按轻量模型执行粒度精细拆分，待确认后改为 `Approved` 交由 DeepSeek Flash / ZCode 施工）
+- **状态**：Approved（允许 DeepSeek Flash / ZCode 立即施工）
 - **提出日期**：2026-12-01
 - **拆分说明**：原规划「方向 B」拆分为两个独立小单——**本单 `010` 仅实现确定性赔偿试算器（纯计算 + 独立接口 + 独立卡片，不改数据库）**；会话线程 PostgreSQL 持久化后置至 `011`。
 - **责任分工**：规约 / 考卷 / Code Review = Gemini ｜ 编码 / 单测 / 跑测 / `pack_review.py` 交付 = DeepSeek Flash / ZCode
@@ -61,9 +61,9 @@
 ### 2.4 前端接入（严格控制 `RagWorkspaceView.vue <= 200` 行）
 - **新增 `frontend/src/api/compensationClient.ts`（`<= 40` 行）**：导出 `CompensationRequest`、`CompensationResult` 与 `estimateCompensation(token, body)`。
 - **新增 `frontend/src/components/CompensationCard.vue`（`<= 150` 行）**：接收 `token: string` 与可选 `slots?: Record<string, string>`；支持自动回填 `slots.tenure` / `slots.salary` / `slots.termination_reason` 并允许手动微调，点击「试算赔偿金」调用接口展示 `total_amount`、`formula`、`legal_basis` 与 `notes`。
-- **挂载位置（`ChatThreadPanel.vue` 当前 68 行，`RagWorkspaceView.vue` 当前 198 行）**：
+- **挂载位置（`ChatThreadPanel.vue` 当前 68 行，`RagWorkspaceView.vue` 当前 199 行）**：
   - 在 `ChatThreadPanel.vue` 增加可选 prop `token?: string` 与 `caseSlots?: Record<string, string>`，在组件底部挂一行 `<CompensationCard v-if="token && messages.length" :token="token" :slots="caseSlots" />`；
-  - 在 `RagWorkspaceView.vue` 仅补充 `lastCaseSlots` ref 与传递 `:token="token" :case-slots="lastCaseSlots"`（同时合并 2 行样式保证 `RagWorkspaceView.vue <= 200` 行）。
+  - 在 `RagWorkspaceView.vue` 的 `<ChatThreadPanel ... />` 仅补充传递 `:token="token" :case-slots="lastCaseSlots"`（直接修改同一行不新增行数，确保 `RagWorkspaceView.vue <= 200` 行）。
 
 ## 3. 改动范围与红线（Scope & Non-Goals）
 - **允许新增**：
