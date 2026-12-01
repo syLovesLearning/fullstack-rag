@@ -1,0 +1,68 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { ChatRecord } from '../composables/useChatHistory'
+import { renderRichText } from '../utils/richCitation'
+import TracePanel from './TracePanel.vue'
+
+defineProps<{ messages: ChatRecord[] }>()
+const emit = defineEmits<{ (e: 'cite', idx: number): void }>()
+
+const expandedTrace = ref<Record<string, boolean>>({})
+
+function toggleTrace(id: string) {
+  expandedTrace.value[id] = !expandedTrace.value[id]
+}
+
+// v-html 输出的 .cite-pill 无法绑 Vue 事件，用事件委托捕获角标点击
+function onCiteClick(e: Event) {
+  const el = (e.target as HTMLElement).closest('.cite-pill') as HTMLElement | null
+  const idx = el?.dataset.idx
+  if (idx) emit('cite', Number(idx))
+}
+</script>
+
+<template>
+  <div class="thread-panel">
+    <div v-if="!messages.length" class="empty">当前会话暂无对话，输入问题开始咨询</div>
+    <div v-for="msg in [...messages].reverse()" :key="msg.id" class="turn">
+      <div class="bubble user">
+        <span class="role">你</span>
+        <div class="q-text">{{ msg.question }}</div>
+        <span class="meta">{{ msg.mode === 'ask' ? '问答' : '召回' }} · {{ msg.elapsedMs }}ms · {{ msg.createdAt }}</span>
+      </div>
+      <div class="bubble assistant">
+        <span class="role">助手</span>
+        <div class="rich" v-html="renderRichText(msg.answer)" @click="onCiteClick"></div>
+        <TracePanel
+          v-if="expandedTrace[msg.id]"
+          :traces="msg.traces"
+          :total-elapsed-ms="msg.elapsedMs"
+          :rewritten-query="msg.rewrittenQuery"
+          :refused="msg.refused"
+          :mcp-fallback="msg.mcpFallback"
+        />
+        <button class="trace-toggle" type="button" @click="toggleTrace(msg.id)">
+          {{ expandedTrace[msg.id] ? '收起本轮 Trace' : '查看本轮 Trace' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.thread-panel { display: flex; flex-direction: column; gap: 14px; }
+.turn { display: flex; flex-direction: column; gap: 6px; }
+.bubble { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.bubble.user { background: var(--primary-soft); border-color: #bfdbfe; }
+.bubble.assistant { background: #f8fafc; }
+.role { font-size: 11px; font-weight: 700; color: var(--primary); display: block; margin-bottom: 4px; }
+.q-text { font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+.meta { font-size: 10px; color: var(--muted); display: block; margin-top: 6px; }
+.rich { font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: break-word; }
+:deep(.cite-pill) { border: 1px solid #bfdbfe; background: #eff6ff; color: var(--primary); border-radius: 6px; font-size: 11px; padding: 0 6px; margin: 0 2px; cursor: pointer; }
+:deep(.md-h) { display: block; font-size: 14px; margin: 4px 0; color: var(--text); }
+:deep(.md-ul) { margin-left: 18px; list-style: disc; }
+:deep(.md-ol) { margin-left: 18px; list-style: decimal; }
+.trace-toggle { border: 1px dashed var(--border); background: transparent; color: var(--muted); border-radius: 6px; font-size: 11px; padding: 3px 8px; cursor: pointer; align-self: flex-start; margin-top: 8px; }
+.empty { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 12px; border: 1px dashed var(--border); border-radius: 8px; }
+</style>

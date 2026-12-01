@@ -12,7 +12,7 @@ export interface AuthResponse {
   user: UserInfo
 }
 
-const BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/')
+const BASE = ((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/').replace(/\/?$/, '/')
 
 export function apiUrl(path: string): string {
   const clean = path.replace(/^\/+/, '')

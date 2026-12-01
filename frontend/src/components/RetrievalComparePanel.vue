@@ -5,6 +5,7 @@ defineProps<{
   sources: SourceChunk[]
   pkulawSources: PkulawHit[]
   enablePkulaw: boolean
+  highlightedIdx?: number | null
 }>()
 </script>
 
@@ -13,7 +14,7 @@ defineProps<{
     <section class="col">
       <h3>本地双路融合命中 ({{ sources.length }})</h3>
       <div v-if="!sources.length" class="empty">本地知识库暂无命中切片</div>
-      <div v-for="(s, idx) in sources" :key="s.chunk_id" class="card">
+      <div v-for="(s, idx) in sources" :key="s.chunk_id" class="card" :class="{ hl: highlightedIdx === idx + 1 }">
         <div class="head">
           <strong>[{{ idx + 1 }}] {{ s.file_name }} #{{ s.chunk_index }}</strong>
           <div class="badges">
@@ -46,6 +47,7 @@ defineProps<{
 .col { display: flex; flex-direction: column; gap: 8px; }
 .col h3 { margin: 0; font-size: 14px; }
 .card { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 11px; }
+.card.hl { border-color: var(--primary); box-shadow: 0 0 0 2px #bfdbfe; }
 .pku-card { background: #f0fdf4; border-color: #bbf7d0; }
 .head, .badges { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .card p { margin: 6px 0 0; font-size: 13px; color: #334155; white-space: pre-wrap; line-height: 1.55; max-height: 240px; overflow-y: auto; }

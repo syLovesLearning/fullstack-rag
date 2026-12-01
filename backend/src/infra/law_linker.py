@@ -55,7 +55,7 @@ def int_to_cn(n: int) -> str:
 
 
 def is_law_doc(file_name: str, content: str = "") -> bool:
-    if file_name.startswith(("(", "（")) or content.startswith("[案例:"):
+    if file_name.startswith(("(", "（", "案例")) or content.startswith("[案例:"):
         return False
     return file_name.startswith("L") or content.startswith("[法条:") or any(
         k in file_name for k in ("法", "条例", "解释", "办法", "规定", "规则", "意见", "通知")

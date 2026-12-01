@@ -39,12 +39,13 @@
 
 | File | Exports / Component |
 | :--- | :--- |
-| `frontend/src/App.vue` | App |
 | `frontend/src/api/client.ts` | UserInfo, AuthResponse, apiUrl, apiRequest, fetchAuthMode, devLogin, passcodeLogin, loginUser, registerUser, fetchMe |
 | `frontend/src/api/lawGraphClient.ts` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse, fetchLawGraph |
 | `frontend/src/api/ragClient.ts` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, PagedDocuments, listDocuments, listDocumentsPaged, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
+| `frontend/src/App.vue` | App |
 | `frontend/src/components/CasePostRunnerView.vue` | CasePostRunnerView |
 | `frontend/src/components/CaseTableView.vue` | CaseTableView |
+| `frontend/src/components/ChatThreadPanel.vue` | ChatThreadPanel |
 | `frontend/src/components/ChunkInspector.vue` | ChunkInspector |
 | `frontend/src/components/EvalManager.vue` | EvalManager |
 | `frontend/src/components/KnowledgeBaseView.vue` | KnowledgeBaseView |
@@ -54,6 +55,8 @@
 | `frontend/src/components/PasscodeGate.vue` | PasscodeGate |
 | `frontend/src/components/RetrievalComparePanel.vue` | RetrievalComparePanel |
 | `frontend/src/components/TracePanel.vue` | TracePanel |
-| `frontend/src/composables/useChatHistory.ts` | ChatRecord, useChatHistory |
+| `frontend/src/composables/useChatHistory.ts` | ChatRecord, ChatThread, useChatHistory |
+| `frontend/src/data/pkulawPresets.ts` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
 | `frontend/src/main.ts` | - |
+| `frontend/src/utils/richCitation.ts` | escapeHtml, renderRichText |
 | `frontend/src/views/RagWorkspaceView.vue` | RagWorkspaceView |

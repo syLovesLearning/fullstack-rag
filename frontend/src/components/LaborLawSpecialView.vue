@@ -49,7 +49,7 @@ async function runSpecialCompare(withLlm: boolean) {
         filters: { timeliness: timeliness.value || undefined, library: library.value || undefined },
       }),
     ])
-    answer.value = 'answer' in ragRes ? ragRes.answer : ''
+    answer.value = 'answer' in ragRes && typeof ragRes.answer === 'string' ? ragRes.answer : ''
     traces.value = ragRes.traces
     sources.value = ragRes.sources
     pkulawSources.value = mcpRes.items || []
