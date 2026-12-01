@@ -1,0 +1,13 @@
+[Unit]
+Description=Fullstack RAG API
+After=network.target postgresql.service
+
+[Service]
+WorkingDirectory=/opt/fullstack-rag-prod/backend
+Environment="PYTHONPATH=/opt/fullstack-rag-prod/backend"
+ExecStart=/opt/fullstack-rag-prod/backend/.venv/bin/uvicorn src.main:app --host 127.0.0.1 --port 8003 --workers 1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
