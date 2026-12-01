@@ -61,7 +61,10 @@
 - **原生异步 SQL**：数据库采用 `psycopg3` 异步连接池（`AsyncConnectionPool`）+ 原生 SQL + `pgvector`，严禁引入 ORM。
 - **防 OOM 与异步入库**：大文件上传必须 1MB 分块流式落盘 + 后台异步分批向量化，禁止在 HTTP 请求内同步阻塞。
 - **数据安全隔离**：法律语料目录 `data/` 禁止提交进公开 Git 仓库，也禁止打包进审稿 `.zip`。
-- **跨平台启停**：本地统一 `python run.py`（后端 `:8003`，前端 `:5177/rag/`）；测试统一 `make test`；代码地图统一 `python scripts/gen_code_index.py`；审稿打包统一 `python pack_review.py`（全量快照使用 `pack_zip.py`）。
+- **跨平台启停**：本地统一 `python run.py`（后端 `:8003`，前端 `:5177/rag/`）；测试统一 `python scripts/verify.py`（Unix 下也可 `make test`）；代码地图统一 `python scripts/gen_code_index.py`；审稿打包统一 `python pack_review.py`（全量快照使用 `pack_zip.py`）。
+- **Bug 修复分级规范**：
+  - **内部实现 Bug**（不改 API 契约、表结构）：免开新单，先补复现断言 → 最小范围修复 → 跑 `python scripts/verify.py` → 在对应原 `backlog/00x-*.md` 末尾追加修订记录（若影响交互则同步 1 句回 `PRD.md`）；
+  - **契约 / 跨模块 Bug**（涉及 API、SQL、跨模块规则）：必须先立轻量 `Approved` 修订单并更新 `API_SPEC.md` 后再施工。
 
 ---
 

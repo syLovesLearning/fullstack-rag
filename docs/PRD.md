@@ -159,7 +159,7 @@ flowchart LR
 - **对应模块**：`backend/src/services/rag_stream_service.py`、`backend/src/api/rag.py`、`backend/src/services/eval_service.py`、`frontend/src/api/ragStreamClient.ts`、`frontend/src/views/RagWorkspaceView.vue`。
 - **现状能力**：
   - 提供 `POST /api/v1/rag/ask/stream` SSE 接口，先秒推 `retrieval` 帧（含完整 Trace 与命中片段），再逐字推送 `delta` 增量，最后推送 `done`（含总耗时与生成 Trace）。
-  - 前端「RAG 问答」按钮接入 `streamAskQuestion()` 实现检索秒出与打字机流式输出。
+  - 前端「RAG 问答」按钮接入 `streamAskQuestion()` 实现检索秒出与打字机流式输出（发送即乐观上屏加载态，检索返回立即回显命中片段数与首包状态提示）。
   - `EvalService.check_faithfulness()` 支持校验回答中的 `[n]` 引用角标越界与实体法条幻觉。
 
 ---
