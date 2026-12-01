@@ -1,0 +1,50 @@
+# CODE_INDEX.md — Auto-Generated Structural Map (Agent-Readable)
+
+> Do NOT edit manually. Run `python3 scripts/gen_code_index.py` after file/symbol changes.
+
+## Backend (`backend/src/`)
+
+| File | Exports | Internal Deps | Summary |
+| :--- | :--- | :--- | :--- |
+| `backend/src/api/auth.py` | dev_login, register, login, get_me, passcode_login, get_auth_mode | src.api.deps, src.config, src.repositories.user_repo, src.schemas.auth | 鉴权接口：支持开发一键登录、个人密钥门禁、正式注册与密码登录。 |
+| `backend/src/api/cases.py` | reextract_document | src.api.deps, src.config, src.repositories.rag_repo, src.schemas.auth, src.schemas.rag | 案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）单条重试接口。 |
+| `backend/src/api/deps.py` | create_access_token, get_user_repo, get_rag_repo, get_eval_repo, get_pkulaw_client, get_ingest_service, get_rag_service, get_eval_service, get_current_auth, require_writable | src.config, src.infra.embeddings, src.infra.pkulaw_mcp, src.repositories.eval_repo, src.repositories.rag_repo, src.repositories.user_repo, src.schemas.auth, src.services.eval_service, src.services.ingest_service, src.services.rag_service | FastAPI 依赖注入装配与 JWT 鉴权。 |
+| `backend/src/api/eval.py` | list_eval_cases, create_eval_case, update_eval_case, delete_eval_case, generate_eval_cases, run_eval_suite | src.api.deps, src.repositories.eval_repo, src.schemas.auth, src.schemas.rag, src.services.eval_service | RAG 测试集维护与批量命中率评测路由。 |
+| `backend/src/api/rag.py` | get_pkulaw_status, mcp_post_raw, mcp_fetch_data, list_documents, list_document_chunks, upload_document, delete_document, retrieve_chunks, ask_question | src.api.deps, src.config, src.infra.pkulaw_mcp, src.repositories.rag_repo, src.schemas.auth, src.schemas.rag, src.services.ingest_service, src.services.rag_service | RAG 路由：大文件流式上传、切片检视、召回命中测试、MCP 文书/内容获取接口与问答。 |
+| `backend/src/config.py` | Settings | - | 全局配置：优先向上查找 .env；找不到时回落到 backend/.env。 |
+| `backend/src/infra/embeddings.py` | LocalHashEmbedding, OpenAICompatEmbedding, create_embedding_model | src.config | LlamaIndex 向量模型抽象层：默认确定性本地哈希向量（零依赖可测命中），预留本地/云端切换口子。 |
+| `backend/src/infra/http_client.py` | create_http_client, close_http_client | - | 全局异步 HTTPX 客户端生命周期管理（供 LLM / 视觉模型长耗时调用复用连接池）。 |
+| `backend/src/infra/law_linker.py` | cn_to_int, int_to_cn, is_law_doc, extract_substantive_articles, build_case_like_patterns | - | 实体劳动法条提取与中文/阿拉伯条号归一化（屏蔽民诉法等程序法，用于法条→案例关联检索）。 |
+| `backend/src/infra/migrate.py` | run_migrate | src.config | 跨平台数据库自动建库与建表脚本：初始化 PG_DSN 并执行 init_db.sql。 |
+| `backend/src/infra/pkulaw_mcp.py` | parse_mcp_items, PkulawMcpClient | src.config | 北大法宝 Streamable HTTP MCP 客户端：完全对齐 Postman 直连格式，支持案例/法条一键检索与解析。 |
+| `backend/src/infra/postgres.py` | create_pg_pool, close_pg_pool | - | PostgreSQL 异步连接池生命周期管理（psycopg3）。 |
+| `backend/src/infra/tokenizer.py` | tokenize_for_bm25 | - | 中英文混合分词器：将中文连续片段拆为单字+双字词组，使 PostgreSQL simple tsvector 原生支持中文 BM25。 |
+| `backend/src/main.py` | lifespan, catch_exceptions_middleware, health | src.api, src.config, src.infra.http_client, src.infra.postgres | FastAPI 应用入口：托管 PostgreSQL 连接池、HTTPX 客户端与全局异常日志。 |
+| `backend/src/repositories/eval_repo.py` | EvalRepo | - | RAG 测试集与评测结果数据仓库。 |
+| `backend/src/repositories/rag_repo.py` | RagRepo | src.infra.tokenizer | RAG 文档与多路索引（pgvector + tsvector BM25 + 独立法条通道 + 法条→案例关联）数据仓库。 |
+| `backend/src/repositories/user_repo.py` | UserRepo | - | 用户与权限数据仓库（支持角色、分组与 PBKDF2 密码校验）。 |
+| `backend/src/schemas/auth.py` | AuthContext, DevLoginRequest, RegisterRequest, LoginRequest, PasscodeLoginRequest | - | 鉴权上下文与登录注册请求模型。 |
+| `backend/src/schemas/rag.py` | DocumentOut, ChunkItem, AskRequest, SourceChunk, PkulawHit, McpFetchRequest, McpFetchResponse, TraceStep, RetrieveResponse, AskResponse, EvalCaseCreate, EvalCaseUpdate, EvalCaseOut, EvalGenerateRequest, McpRawPostRequest | - | RAG 检索 Trace、双路混合检索、法条→案例关联增强与评测集模型。 |
+| `backend/src/services/eval_service.py` | EvalService | src.config, src.repositories.eval_repo, src.repositories.rag_repo, src.schemas.rag, src.services.rag_service | 测试集自动生成（支持本地规则提取与 LLM 生成）及批量召回评测服务。 |
+| `backend/src/services/ingest_service.py` | IngestService | src.config, src.repositories.rag_repo | 基于 LlamaIndex 与 Markdown 标题结构的流式解析、切片与分批向量化入库服务。 |
+| `backend/src/services/rag_service.py` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag | RAG 多路融合检索（Vector + BM25 + 独立法条通道 + 法条→案例关联加权）与 Trace 服务。 |
+
+## Frontend (`frontend/src/`)
+
+| File | Exports / Component |
+| :--- | :--- |
+| `frontend/src/App.vue` | App |
+| `frontend/src/api/client.ts` | UserInfo, AuthResponse, apiUrl, apiRequest, fetchAuthMode, devLogin, passcodeLogin, loginUser, registerUser, fetchMe |
+| `frontend/src/api/ragClient.ts` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, listDocuments, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
+| `frontend/src/components/CasePostRunnerView.vue` | CasePostRunnerView |
+| `frontend/src/components/CaseTableView.vue` | CaseTableView |
+| `frontend/src/components/ChunkInspector.vue` | ChunkInspector |
+| `frontend/src/components/EvalManager.vue` | EvalManager |
+| `frontend/src/components/LaborLawSpecialView.vue` | LaborLawSpecialView |
+| `frontend/src/components/McpInspector.vue` | McpInspector |
+| `frontend/src/components/PasscodeGate.vue` | PasscodeGate |
+| `frontend/src/components/RetrievalComparePanel.vue` | RetrievalComparePanel |
+| `frontend/src/components/TracePanel.vue` | TracePanel |
+| `frontend/src/data/pkulawPresets.ts` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
+| `frontend/src/main.ts` | - |
+| `frontend/src/views/RagWorkspaceView.vue` | RagWorkspaceView |
