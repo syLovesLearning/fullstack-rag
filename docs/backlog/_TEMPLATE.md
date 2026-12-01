@@ -1,24 +1,38 @@
-# [编号] 任务名称（如：002-query-rewrite）
+# [编号] 任务名称（如：002-low-score-refusal）
 
-- **状态**：Draft（待确认） / Approved（已确认执行） / Done（已验收）
+- **状态**：Draft（待确认） / Approved（允许 ZCode 施工） / In-Review（待 Gemini 审稿） / Done（已合入）
 - **提出日期**：YYYY-MM-DD
+- **责任分工**：规约 / 考卷 / Code Review / Commit = Gemini ｜ 编码 / 单测实现 / 本地跑测 = ZCode
 
-## 1. 目的与背景
-> 为什么要做这件事？解决什么具体问题或 Bad Case？
+## 1. 目标与背景（Why）
+> 一到两句话说明本次解决什么具体问题或 Bad Case。
 
-## 2. 本次会做什么（Scope）
-- [ ] 改动点 1（预计修改文件：`path/to/file.py`）
-- [ ] 改动点 2（预计修改文件：`path/to/file.vue`）
+## 2. 契约与数据结构（Contract — ZCode 必须逐字对齐）
+- 接口变更（同步记录到 `docs/API_SPEC.md`）：
+- 字段名 / 类型 / 默认值 / 错误码：
 
-## 3. 明确不做什么（Non-Goals / 红线）
-- 不修改：
-- 不引入：
+## 3. 改动范围与红线（Scope & Non-Goals）
+- **允许修改的文件**：
+  - `path/to/file1.py`
+  - `path/to/file2.py`
+- **严禁触碰的红线**：
+  - 禁止修改 `init_db.sql` / 无关路由 / 已有测试断言（除非本单明确允许）
 
-## 4. 输出验证标准（DoD）
-- [ ] 自动化测试：`make test` 全绿，新增/更新对应单测
-- [ ] 改动范围：`git diff --stat` 仅包含上述约定文件
-- [ ] 业务验收：（例如：某 3 条 Bad Case 进入 Top-3 / Hit Rate 不低于 X%）
-- [ ] 文档同步：更新 `docs/PRD.md` 并运行 `python3 scripts/gen_code_index.py`
+## 4. 不可篡改的考卷（Test Spec — ZCode 必须逐条翻译为 pytest）
+| 用例 ID | 场景类型 | 输入条件 | 预期结果（硬断言） |
+| :--- | :--- | :--- | :--- |
+| TC-01 | 正常路径 | | |
+| TC-02 | 边界/异常 | | |
+| TC-03 | 权限/安全 | | |
+| TC-04 | 回归底线 | 运行 `make test` | 原有全部测试保持全绿，0 回归 |
 
-## 5. 待用户确认点
-- 确认项 1：
+## 5. ZCode 施工交付清单（完工必须贴出）
+- [ ] `git diff --stat`（确认无越界文件）
+- [ ] `make test` 真实终端输出（显示 TC-01 ~ TC-N 全部通过）
+- [ ] 已执行 `python3 scripts/gen_code_index.py`（如涉及文件/符号变更）
+- [ ] **确认未执行 `git commit` / `git push`**
+
+## 6. Gemini Code Review 与提交记录（由 Gemini 填写）
+- **Review 结论**：Pending / Approved / Changes Requested
+- **核查项**：考卷覆盖 / 越界检查 / 200 行红线 / 安全边界 / 文档同步
+- **标准 Commit Message**：`feat(scope): ...`
