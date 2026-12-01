@@ -87,16 +87,18 @@ class EvalService:
             created.append(EvalCaseOut(**row))
         return created
 
-    async def run_all(self, search_mode: str = "hybrid", top_k: int = 5) -> dict:
+    async def run_all(self, search_mode: str = "hybrid", top_k: int = 5, with_faithfulness: bool = False) -> dict:
         cases = await self._eval_repo.list_cases()
         hit_count = 0
+        faithful_count = 0
         updated: list[EvalCaseOut] = []
 
         for c in cases:
-            res = await self._rag.retrieve(AskRequest(
+            req = AskRequest(
                 question=c["question"], top_k=top_k, search_mode=search_mode,
                 history=c.get("context_history") or [],
-            ))
+            )
+            res = await (self._rag.ask(req) if with_faithfulness else self._rag.retrieve(req))
             kw = (c.get("expected_keyword") or "").strip().lower()
             hit_rank: int | None = None
             hit_score: float | None = None
@@ -116,12 +118,27 @@ class EvalService:
             is_hit = hit_rank is not None
             if is_hit:
                 hit_count += 1
-            await self._eval_repo.update_eval_result(c["id"], is_hit, hit_rank, hit_score)
-            updated.append(EvalCaseOut(**{**c, "last_hit": is_hit, "last_rank": hit_rank, "last_score": hit_score}))
+            f_ok: bool | None = None
+            f_detail: dict | None = None
+            if with_faithfulness:
+                f_detail = self.check_faithfulness(getattr(res, "answer", ""), res.sources)
+                f_ok = bool(f_detail["faithfulness_ok"])
+                if f_ok:
+                    faithful_count += 1
+            await self._eval_repo.update_eval_result(c["id"], is_hit, hit_rank, hit_score, f_ok, f_detail)
+            updated.append(EvalCaseOut(**{
+                **c, "last_hit": is_hit, "last_rank": hit_rank, "last_score": hit_score,
+                "last_faithful": f_ok if with_faithfulness else c.get("last_faithful"),
+                "last_faithfulness_detail": f_detail if f_detail is not None else (c.get("last_faithfulness_detail") or {}),
+            }))
 
         total = len(updated)
         hit_rate = round(hit_count / total, 4) if total else 0.0
-        return {"total": total, "hits": hit_count, "hit_rate": hit_rate, "search_mode": search_mode, "cases": updated}
+        out: dict = {"total": total, "hits": hit_count, "hit_rate": hit_rate, "search_mode": search_mode, "cases": updated}
+        if with_faithfulness:
+            out["faithful_count"] = faithful_count
+            out["faithfulness_rate"] = round(faithful_count / total, 4) if total else 0.0
+        return out
 
     @staticmethod
     def check_faithfulness(answer: str, sources: list[SourceChunk]) -> dict:

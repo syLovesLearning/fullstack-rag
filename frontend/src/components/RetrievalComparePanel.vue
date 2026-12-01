@@ -24,6 +24,10 @@ defineProps<{
           </div>
         </div>
         <p>{{ s.content }}</p>
+        <details v-if="s.context_text && s.context_text !== s.content" class="win-box">
+          <summary>查看扩窗前后文</summary>
+          <p class="win-txt">{{ s.context_text }}</p>
+        </details>
       </div>
     </section>
 
@@ -52,5 +56,6 @@ defineProps<{
 .head, .badges { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .card p { margin: 6px 0 0; font-size: 13px; color: #334155; white-space: pre-wrap; line-height: 1.55; max-height: 240px; overflow-y: auto; }
 .empty { color: var(--muted); font-size: 13px; padding: 16px; border: 1px dashed var(--border); border-radius: 8px; text-align: center; }
+.win-box { margin-top: 6px; font-size: 12px; color: var(--muted); } .win-box summary { cursor: pointer; color: var(--primary); } .win-txt { background: #fff; padding: 6px; border-radius: 6px; border: 1px solid var(--border); }
 @media (max-width: 1100px) { .compare-grid.dual { grid-template-columns: 1fr; } }
 </style>

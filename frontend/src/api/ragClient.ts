@@ -60,6 +60,7 @@ export interface SourceChunk {
   bm25_score: number | null
   bm25_rank: number | null
   content: string
+  context_text?: string | null
 }
 
 export interface PkulawHit {
@@ -81,6 +82,7 @@ export interface RetrieveResponse {
   rewritten_query?: string | null
   refused?: boolean
   mcp_fallback_triggered?: boolean
+  case_slots?: Record<string, string>
 }
 
 export interface AskResponse extends RetrieveResponse {
@@ -95,9 +97,12 @@ export interface EvalCase {
   source_doc_id: string | null
   source_chunk_idx: number | null
   category: string
+  context_history?: { role: string; content: string }[]
   last_hit: boolean | null
   last_rank: number | null
   last_score: number | null
+  last_faithful?: boolean | null
+  last_faithfulness_detail?: { faithfulness_ok?: boolean; oob_citations?: number[]; hallucinated_articles?: string[] }
 }
 
 export const fetchPkulawStatus = (token: string) =>
@@ -140,9 +145,9 @@ export const deleteEvalCase = (token: string, id: string) =>
   apiRequest<{ deleted: boolean }>(`/api/v1/rag/eval/cases/${id}`, { method: 'DELETE', token })
 export const generateEvalCases = (token: string, body: { doc_id?: string; count: number }) =>
   apiRequest<EvalCase[]>('/api/v1/rag/eval/generate', { method: 'POST', token, body })
-export const runEvalSuite = (token: string, searchMode: string, topK: number) =>
-  apiRequest<{ total: number; hits: number; hit_rate: number; cases: EvalCase[] }>(
-    `/api/v1/rag/eval/run?search_mode=${searchMode}&top_k=${topK}`,
+export const runEvalSuite = (token: string, searchMode: string, topK: number, withFaithfulness = false) =>
+  apiRequest<{ total: number; hits: number; hit_rate: number; faithful_count?: number; faithfulness_rate?: number; cases: EvalCase[] }>(
+    `/api/v1/rag/eval/run?search_mode=${searchMode}&top_k=${topK}&with_faithfulness=${withFaithfulness}`,
     { method: 'POST', token },
   )
 

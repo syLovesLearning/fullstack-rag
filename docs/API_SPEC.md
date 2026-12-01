@@ -78,14 +78,15 @@
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/rag/documents/{doc_id}/reextract` | 可写角色 | 针对指定文书重新调用 LLM 抽取诉求-事实-法条-判项链、胜败倾向与诉讼成本并写回 `rag_documents` |
 | `GET` | `/api/v1/rag/law-graph` | 登录用户 | 聚合已就绪案例的实体法条锚点、完整法条正文（`full_text`/`source_file`/`source_chunk_index`）、胜败倾向分布及裁判逻辑链，返回 `LawGraphResponse` |
+| `POST` | `/api/v1/rag/compensation/estimate` | 登录用户 | `010 Draft` 规划新增：纯规则确定性试算劳动法 `N / N+1 / 2N` 经济补偿与赔偿金（支持 `case_slots` 与 3 倍社平封顶），返回 `CompensationResult` |
 
 ## 5. 评测集与批量回归门禁（`api/eval.py`）
 
 | 方法 | 路径 | 权限 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/rag/eval/cases` | 登录用户 | 列出全部评测用例及最近命中结果（`EvalCaseOut[]`） |
-| `POST` | `/api/v1/rag/eval/cases` | 可写角色 | 新增单条评测用例 |
+| `GET` | `/api/v1/rag/eval/cases` | 登录用户 | 列出全部评测用例及最近命中结果（`EvalCaseOut[]`，含 009 计划新增的 `context_history` / `last_faithful` / `last_faithfulness_detail`） |
+| `POST` | `/api/v1/rag/eval/cases` | 可写角色 | 新增单条评测用例（支持 `context_history`） |
 | `PUT` | `/api/v1/rag/eval/cases/{case_id}` | 可写角色 | 修改评测用例 |
 | `DELETE` | `/api/v1/rag/eval/cases/{case_id}` | 可写角色 | 删除评测用例 |
 | `POST` | `/api/v1/rag/eval/generate` | 可写角色 | 基于知识库切片自动生成测试题（规则提取或 LLM 出题） |
-| `POST` | `/api/v1/rag/eval/run` | 登录用户 | 批量运行评测集并返回整体命中率、MRR/排名与逐题详情 |
+| `POST` | `/api/v1/rag/eval/run` | 登录用户 | 批量运行评测集并返回整体命中率、逐题详情；`009 Draft` 规划新增可选 `?with_faithfulness=true` 参数校验 `[n]` 角标与法条忠实度并写回 `last_faithful` |

@@ -139,6 +139,7 @@ class EvalCaseUpdate(BaseModel):
     expected_keyword: str = ""
     expected_answer: str = ""
     category: str = "manual"
+    context_history: list[dict[str, str]] = Field(default_factory=list)
 
 
 class EvalCaseOut(BaseModel):
@@ -149,9 +150,12 @@ class EvalCaseOut(BaseModel):
     source_doc_id: UUID | None = None
     source_chunk_idx: int | None = None
     category: str
+    context_history: list[dict[str, str]] = Field(default_factory=list)
     last_hit: bool | None = None
     last_rank: int | None = None
     last_score: float | None = None
+    last_faithful: bool | None = None
+    last_faithfulness_detail: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime | None = None
 
 

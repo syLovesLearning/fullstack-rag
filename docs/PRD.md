@@ -173,6 +173,15 @@ flowchart LR
 - `backend/tests/test_api_smoke.py`（2 个）：应用健康与冒烟检查。
 
 ### 5.2 已知技术债（后续按 `docs/backlog/` 逐项收敛）
-1. **代码行数超标**：`backend/src/repositories/rag_repo.py`（241 行）与 `backend/src/services/rag_service.py`（242 行）超出 `AGENTS.md` 单文件 200 行上限。
-2. **运行时智能体能力待补齐**：当前问答为单轮固定管线、非流式返回、缺少低分拒答护栏与自动触发 MCP 补查决策（已立项至 `docs/backlog/001-split-oversized-files-and-agentic-rag.md`）。
-3. **生产配置加固**：`config.py` 默认 `env="dev"` 且内置默认 `resume_access_key`，后续建议对齐 fail-closed 模式与登录限流。
+1. **代码行数红线**：全仓已通过 `test_006` / `test_007` / `test_008` 门禁收敛至 `<= 200` 行（`rag_service.py <= 185` 行），后续迭代继续严守该红线。
+2. **前后端闭环与忠实度落库待补齐（已立项至 `docs/backlog/009-agentic-ui-controls-and-faithfulness-evals.md`）**：工作台尚未透出 002/007 的 `enable_context_window`、`min_score`、`auto_mcp_fallback` 与 `case_slots`；`rag_eval_cases` 尚未持久化 `context_history` 与 `last_faithful`。
+3. **生产配置加固**：`config.py` 默认 `env="dev"` 且内置默认 `resume_access_key`，后续建议对齐 fail-closed 模式、32 字节以上 JWT 密钥、登录限流及 `users.groups` / `owner_id` 行级数据隔离。
+
+---
+
+## 6. 后续演进路线图（Roadmap）
+
+1. **009（Draft · 方向 A）**：002 / 007 / 008 前后端闭环与忠实度评测门禁落地（工作台参数开关 + `case_slots` 展示 + 扩窗原文折叠 + `rag_eval_cases` 忠实度与多轮上下文落库）。
+2. **010（Draft · 方向 B-1）**：确定性劳动法赔偿试算器（纯规则计算 `N / N+1 / 2N`、未签合同双倍工资差额与 3 倍社平封顶，独立接口 + 前端试算卡片，零库表变更）。
+3. **011（规划 · 方向 B-2）**：多轮会话线程 PostgreSQL 持久化（`chat_threads` / `chat_messages` 表与服务端同步，替代纯 `localStorage`）。
+4. **规划候选方向 C（多租户与生产安全）**：`owner_id` / `groups` 检索隔离、生产环境 fail-closed 配置校验与接口限流。

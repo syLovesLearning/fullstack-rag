@@ -68,11 +68,18 @@ CREATE TABLE IF NOT EXISTS rag_eval_cases (
     source_doc_id     UUID REFERENCES rag_documents(id) ON DELETE SET NULL,
     source_chunk_idx  INTEGER,
     category          TEXT NOT NULL DEFAULT 'manual',
+    context_history   JSONB NOT NULL DEFAULT '[]'::jsonb,
     last_hit          BOOLEAN,
     last_rank         INTEGER,
     last_score        DOUBLE PRECISION,
+    last_faithful     BOOLEAN,
+    last_faithfulness_detail JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE rag_eval_cases ADD COLUMN IF NOT EXISTS context_history JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE rag_eval_cases ADD COLUMN IF NOT EXISTS last_faithful BOOLEAN;
+ALTER TABLE rag_eval_cases ADD COLUMN IF NOT EXISTS last_faithfulness_detail JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_rag_eval_cases_created ON rag_eval_cases (created_at DESC);

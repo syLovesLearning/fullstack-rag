@@ -27,6 +27,7 @@ async def create_eval_case(
     _auth: AuthContext = Depends(require_writable),
     repo: EvalRepo = Depends(get_eval_repo),
 ) -> EvalCaseOut:
+    extra = {"context_history": payload.context_history} if payload.context_history else {}
     row = await repo.create_case(
         question=payload.question,
         expected_keyword=payload.expected_keyword,
@@ -34,6 +35,7 @@ async def create_eval_case(
         source_doc_id=payload.source_doc_id,
         source_chunk_idx=payload.source_chunk_idx,
         category=payload.category,
+        **extra,
     )
     return EvalCaseOut(**row)
 
@@ -46,7 +48,8 @@ async def update_eval_case(
     repo: EvalRepo = Depends(get_eval_repo),
 ) -> EvalCaseOut:
     row = await repo.update_case(
-        case_id, payload.question, payload.expected_keyword, payload.expected_answer, payload.category
+        case_id, payload.question, payload.expected_keyword, payload.expected_answer,
+        payload.category, payload.context_history,
     )
     if not row:
         raise HTTPException(status_code=404, detail="测试用例不存在")
@@ -77,7 +80,8 @@ async def generate_eval_cases(
 async def run_eval_suite(
     search_mode: str = Query(default="hybrid"),
     top_k: int = Query(default=5, ge=1, le=20),
+    with_faithfulness: bool = Query(default=False),
     _auth: AuthContext = Depends(get_current_auth),
     service: EvalService = Depends(get_eval_service),
 ) -> dict:
-    return await service.run_all(search_mode=search_mode, top_k=top_k)
+    return await service.run_all(search_mode=search_mode, top_k=top_k, with_faithfulness=with_faithfulness)
