@@ -45,6 +45,5 @@
 | `frontend/src/components/PasscodeGate.vue` | PasscodeGate |
 | `frontend/src/components/RetrievalComparePanel.vue` | RetrievalComparePanel |
 | `frontend/src/components/TracePanel.vue` | TracePanel |
-| `frontend/src/data/pkulawPresets.ts` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
 | `frontend/src/main.ts` | - |
 | `frontend/src/views/RagWorkspaceView.vue` | RagWorkspaceView |

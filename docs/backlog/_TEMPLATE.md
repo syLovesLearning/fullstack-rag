@@ -2,7 +2,7 @@
 
 - **状态**：Draft（待确认） / Approved（允许 ZCode 施工） / In-Review（待 Gemini 审稿） / Done（已合入）
 - **提出日期**：YYYY-MM-DD
-- **责任分工**：规约 / 考卷 / Code Review / Commit = Gemini ｜ 编码 / 单测实现 / 本地跑测 = ZCode
+- **责任分工**：规约 / 考卷 / Code Review / 合入 = Gemini ｜ 编码 / 单测 / 跑测 / `pack_review.py` 交付 = ZCode
 
 ## 1. 目标与背景（Why）
 > 一到两句话说明本次解决什么具体问题或 Bad Case。
@@ -26,11 +26,12 @@
 | TC-03 | 权限/安全 | | |
 | TC-04 | 回归底线 | 运行 `make test` | 原有全部测试保持全绿，0 回归 |
 
-## 5. ZCode 施工交付清单（完工必须贴出）
-- [ ] `git diff --stat`（确认无越界文件）
+## 5. ZCode 施工交付清单（链路结尾必须全部完成并贴出）
 - [ ] `make test` 真实终端输出（显示 TC-01 ~ TC-N 全部通过）
-- [ ] 已执行 `python3 scripts/gen_code_index.py`（如涉及文件/符号变更）
-- [ ] **确认未执行 `git commit` / `git push`**
+- [ ] 已执行 `python scripts/gen_code_index.py`（如涉及文件/符号变更）
+- [ ] **已执行 `python pack_review.py` 生成轻量审稿 `.zip` 包，并贴出完整路径与大小**
+- [ ] `git diff --stat`（确认无越界文件）
+- [ ] **确认未执行 `git push` 或合并主分支**
 
 ## 6. Gemini Code Review 与提交记录（由 Gemini 填写）
 - **Review 结论**：Pending / Approved / Changes Requested

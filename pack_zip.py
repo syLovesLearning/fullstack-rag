@@ -19,6 +19,7 @@ EXCLUDE_DIRS = {
     "release",
     "uploads",
     "logs",
+    "data",
 }
 
 # 需要排除的文件名与后缀
@@ -29,6 +30,7 @@ EXCLUDE_FILES = {
     "yarn.lock",
     ".DS_Store",
     "Thumbs.db",
+    "migrate_from_mac.py",
 }
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".pyd", ".log", ".zip"}
 
