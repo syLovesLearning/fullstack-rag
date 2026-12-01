@@ -17,6 +17,12 @@ from src.infra.pkulaw_mcp import PkulawMcpClient
 from src.infra.tokenizer import tokenize_for_bm25
 from src.repositories.rag_repo import RagRepo
 from src.schemas.rag import AskRequest, AskResponse, PkulawHit, RetrieveResponse, SourceChunk, TraceStep
+from src.services.rag_agent_helpers import (
+    format_pkulaw_hits,
+    generate_answer,
+    rewrite_query,
+    should_refuse,
+)
 from src.services.rag_fusion import (
     chunk_reference as _chunk_reference,
     format_citations as _format_citations,
@@ -50,6 +56,13 @@ class RagService:
     async def retrieve(self, payload: AskRequest) -> RetrieveResponse:
         t_start = time.perf_counter()
         traces: list[TraceStep] = []
+        # 002：多轮指代改写（离线规则降级 / 真实 LLM），改写词驱动后续全部检索通道
+        effective_query, rewritten = await rewrite_query(payload.question, payload.history, self._http)
+        if rewritten:
+            traces.append(TraceStep(
+                step="0_query_rewrite", title="多轮指代改写 (Query Rewrite)", elapsed_ms=0,
+                detail={"original": payload.question, "rewritten": effective_query},
+            ))
         mode = payload.search_mode.lower().strip()
         recall_limit = max(payload.top_k * 3, 15)
         q_vec: list[float] | None = None
@@ -58,7 +71,7 @@ class RagService:
 
         if mode in ("hybrid", "vector"):
             t0 = time.perf_counter()
-            q_vec = await self._embed.aget_query_embedding(payload.question)
+            q_vec = await self._embed.aget_query_embedding(effective_query)
             model_name = settings.embedding_model if settings.embedding_provider != "mock" else "LocalHashEmbedding"
             traces.append(TraceStep(
                 step="1_embedding", title="向量模型编码 (Query Embedding)", elapsed_ms=int((time.perf_counter() - t0) * 1000),
@@ -73,7 +86,7 @@ class RagService:
 
         if mode in ("hybrid", "bm25"):
             t2 = time.perf_counter()
-            unique_tokens = list(dict.fromkeys(tokenize_for_bm25(payload.question).split()))[:24]
+            unique_tokens = list(dict.fromkeys(tokenize_for_bm25(effective_query).split()))[:24]
             bm25_query = " | ".join(unique_tokens)
             bm25_rows = await self._repo.search_bm25(bm25_query, recall_limit, payload.doc_ids)
             traces.append(TraceStep(
@@ -90,7 +103,7 @@ class RagService:
         ))
 
         # 法条 → 案例关联增强（从提问 + 独立法条通道提取实体法条，反查引用判例）
-        law_texts = [payload.question] + [f"{r['file_name']} {r['content']}" for r in law_rows]
+        law_texts = [effective_query] + [f"{r['file_name']} {r['content']}" for r in law_rows]
         anchors = extract_substantive_articles(law_texts, limit=4)
         anchor_labels = [f"《{a[0]}》{a[1]}" for a in anchors]
         if payload.law_boost_weight > 0 and anchors:
@@ -116,54 +129,70 @@ class RagService:
                     "law_boosted_cases": sum(1 for s in sources if s.law_link_score)},
         ))
 
+        # 002：低分拒答护栏（相关性取 vector_score，而非 RRF 融合分）
+        below, max_rel = should_refuse(sources, payload.min_score)
+        traces.append(TraceStep(
+            step="4.5_score_guard", title="低分拒答护栏 (Score Guard)", elapsed_ms=0,
+            detail={"max_relevance": round(max_rel, 4), "min_score": payload.min_score, "below_threshold": below},
+        ))
+
         pkulaw_hits: list[PkulawHit] = []
+        mcp_fallback = False
         if payload.enable_pkulaw:
             t4 = time.perf_counter()
-            pku_res = await self._pkulaw.search_laws(payload.question, payload.top_k, payload.pkulaw_token)
+            pku_res = await self._pkulaw.search_laws(effective_query, payload.top_k, payload.pkulaw_token)
             pkulaw_hits = [PkulawHit(**item) for item in pku_res.get("items", [])]
             traces.append(TraceStep(
                 step="5_pkulaw_mcp", title="北大法宝 MCP 法规检索对照", elapsed_ms=int((time.perf_counter() - t4) * 1000),
                 detail={"hit_count": len(pkulaw_hits), "error": pku_res.get("error") or None},
             ))
+        elif below and payload.auto_mcp_fallback:
+            # 本地低分且未显式开 MCP：自动兜底补查，命中有效条目即解除拒答
+            mcp_fallback = True
+            t4 = time.perf_counter()
+            pku_res = await self._pkulaw.search_laws(effective_query, payload.top_k, payload.pkulaw_token)
+            pkulaw_hits = [PkulawHit(**item) for item in pku_res.get("items", [])]
+            if pkulaw_hits:
+                below = False
+            traces.append(TraceStep(
+                step="5_pkulaw_mcp_fallback", title="低分自动触发北大法宝 MCP 补查", elapsed_ms=int((time.perf_counter() - t4) * 1000),
+                detail={"hit_count": len(pkulaw_hits), "rescued": not below, "error": pku_res.get("error") or None},
+            ))
 
         return RetrieveResponse(
             query=payload.question, search_mode=mode, provider=settings.embedding_provider,
-            elapsed_ms=int((time.perf_counter() - t_start) * 1000), traces=traces, sources=sources, pkulaw_sources=pkulaw_hits,
+            elapsed_ms=int((time.perf_counter() - t_start) * 1000), traces=traces, sources=sources,
+            pkulaw_sources=pkulaw_hits, rewritten_query=effective_query if rewritten else None,
+            refused=below, mcp_fallback_triggered=mcp_fallback,
         )
-
-    async def _generate_answer(self, question: str, sources: list[SourceChunk]) -> str:
-        parts = [f"[{i + 1}] {_chunk_reference(s)[0]}（{s.file_name} 片段#{s.chunk_index}）\n{s.content}" for i, s in enumerate(sources)]
-        system_prompt = (
-            "你是一个严谨且通俗易懂的劳动法知识库助手。请严格依据下方检索到的参考片段回答，"
-            "按以下结构输出并在结论后用 [1]、[2] 标明出处（严禁编造片段中未提及的法条或金额）：\n"
-            "1. 一句话直接结论（用通俗语言先答核心问题）\n"
-            "2. 法律条文依据（优先引用命中的法条原文或条款号；若片段中仅有判例未含法条原文，明确注明）\n"
-            "3. 相似裁判案例参考（提炼命中案例的关键事实与法院最终判法）\n"
-            "4. 实务注意点（举证要点或常见风险）"
-        )
-        resp = await self._http.post(
-            f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-            json={"model": settings.llm_model, "temperature": 0.2, "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": "参考片段：\n\n" + "\n\n---\n\n".join(parts) + f"\n\n用户问题：{question}"},
-            ]},
-            timeout=120.0,
-        )
-        resp.raise_for_status()
-        return resp.json()["choices"][0]["message"]["content"]
 
     async def ask(self, payload: AskRequest) -> AskResponse:
         res = await self.retrieve(payload)
-        if not res.sources:
+        if res.refused:
+            # 低分拒答护栏：禁止调用回答 LLM，直接返回固定拒答文案
+            res.traces.append(TraceStep(step="6_refuse", title="低分拒答（不调用回答模型）", elapsed_ms=0,
+                                        detail={"min_score": payload.min_score, "mcp_fallback_triggered": res.mcp_fallback_triggered}))
+            tail = "（已自动触发北大法宝 MCP 补查，仍未取得有效结果）" if res.mcp_fallback_triggered else ""
+            return AskResponse(answer="未在本地知识库中检索到足够相关的法条或案例，建议补充更具体的事实或上传相关文书后再试。" + tail, **res.model_dump())
+        if not res.sources and not res.pkulaw_sources:
             return AskResponse(answer="本地知识库暂未检索到相关文档片段，请先上传或入库。", **res.model_dump())
         use_llm = settings.llm_mode.lower() == "llm" and settings.llm_api_key and settings.llm_api_key != "your_api_key"
         if not use_llm:
             res.traces.append(TraceStep(step="6_llm_skip", title="生成阶段（纯检索模式 retrieve_only）", elapsed_ms=0, detail={"llm_mode": settings.llm_mode}))
-            answer = f"【检索模式 {res.search_mode} · 耗时 {res.elapsed_ms}ms】\n\n" + _format_citations(res.sources, limit=5)
+            note = ""
+            if res.mcp_fallback_triggered and res.pkulaw_sources:
+                note = "本地知识库相关性低于阈值，已自动触发北大法宝 MCP 补查，补查结果如下：\n" + format_pkulaw_hits(res.pkulaw_sources) + "\n\n"
+            answer = f"【检索模式 {res.search_mode} · 耗时 {res.elapsed_ms}ms】\n\n" + note + _format_citations(res.sources, limit=5)
             return AskResponse(answer=answer, **res.model_dump())
         t0 = time.perf_counter()
-        answer = await self._generate_answer(payload.question, res.sources)
+        # Review 修订：问答使用改写词；MCP 兜底命中法条一并送入回答模型，答案开头注明兜底来源
+        effective_question = res.rewritten_query or payload.question
+        answer = await generate_answer(
+            self._http, effective_question, res.sources,
+            pkulaw_sources=res.pkulaw_sources if res.mcp_fallback_triggered else None,
+        )
+        if res.mcp_fallback_triggered and res.pkulaw_sources:
+            answer = "本地知识库相关性低于阈值，已自动触发北大法宝 MCP 补查。\n" + answer
         gen_ms = int((time.perf_counter() - t0) * 1000)
         res.traces.append(TraceStep(step="6_llm_generate", title=f"大模型归纳生成 ({settings.llm_model})", elapsed_ms=gen_ms, detail={"model": settings.llm_model}))
         return AskResponse(answer=answer, **{**res.model_dump(), "elapsed_ms": res.elapsed_ms + gen_ms})

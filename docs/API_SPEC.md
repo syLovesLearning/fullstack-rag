@@ -26,6 +26,26 @@
 | `POST` | `/api/v1/rag/retrieve` | 登录用户 | 仅执行召回测试（支持 `hybrid`/`vector`/`bm25`、`top_k`、`law_boost_weight`、`doc_ids`），返回 `RetrieveResponse`（含 `sources` 与 `traces`） |
 | `POST` | `/api/v1/rag/ask` | 登录用户 | 执行四路检索 + 可选北大法宝对照 + 溯源问答，返回 `AskResponse` |
 
+### 2.1 Agentic RAG 字段（backlog 002，全部向后兼容）
+
+**请求新增字段（同时适用于 `/retrieve` 与 `/ask`，经 `AskRequest`）：**
+
+| 字段 | 类型 | 默认 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `history` | `list[{role, content}]` | `[]` | 多轮对话历史，服务端只取最近 6 条；含指代词追问时改写为独立检索句 |
+| `min_score` | `float`（0.0~1.0） | `0.0` | 低分拒答阈值，按最高 `vector_score`（非 RRF 融合分）判定；`0.0` 关闭护栏 |
+| `auto_mcp_fallback` | `bool` | `false` | 本地低分且未显式开 `enable_pkulaw` 时，是否自动调用北大法宝 MCP 补查 |
+
+**响应新增字段（`RetrieveResponse`；`AskResponse` 自动继承）：**
+
+| 字段 | 类型 | 说明 |
+| :--- | :--- | :--- |
+| `rewritten_query` | `string \| null` | 发生指代改写时的独立检索词；未改写为 `null` |
+| `refused` | `bool` | 是否触发低分拒答护栏；为 `true` 时 `/ask` 不调用回答 LLM |
+| `mcp_fallback_triggered` | `bool` | 是否由低分自动触发了北大法宝 MCP 补查 |
+
+> 低分且 MCP 补查命中有效条目时 `refused=false`，`/ask` 返回注明「本地知识库相关性低于阈值，已自动触发北大法宝 MCP 补查」的整理结果；补查仍无有效条目时维持拒答（`/ask` 返回以「未在本地知识库中检索到足够相关的法条或案例」开头的文案）。
+
 ## 3. 北大法宝 MCP 接入（`api/rag.py`）
 
 | 方法 | 路径 | 权限 | 说明 |

@@ -28,16 +28,17 @@
 | `backend/src/schemas/rag.py` | DocumentOut, ChunkItem, AskRequest, SourceChunk, PkulawHit, McpFetchRequest, McpFetchResponse, TraceStep, RetrieveResponse, AskResponse, EvalCaseCreate, EvalCaseUpdate, EvalCaseOut, EvalGenerateRequest, McpRawPostRequest | - | RAG 检索 Trace、双路混合检索、法条→案例关联增强与评测集模型。 |
 | `backend/src/services/eval_service.py` | EvalService | src.config, src.repositories.eval_repo, src.repositories.rag_repo, src.schemas.rag, src.services.rag_service | 测试集自动生成（支持本地规则提取与 LLM 生成）及批量召回评测服务。 |
 | `backend/src/services/ingest_service.py` | IngestService | src.config, src.repositories.rag_repo | 基于 LlamaIndex 与 Markdown 标题结构的流式解析、切片与分批向量化入库服务。 |
+| `backend/src/services/rag_agent_helpers.py` | rewrite_query, compute_max_relevance, should_refuse, format_pkulaw_hits, generate_answer | src.config, src.schemas.rag, src.services.rag_fusion | 002 Agentic RAG 辅助逻辑：多轮指代改写、相关性归一、低分拒答与 MCP 命中格式化。 |
 | `backend/src/services/rag_fusion.py` | chunk_reference, format_citations, fuse_rrf | src.infra.law_linker, src.schemas.rag | RAG 纯逻辑工具：引用标签提取、引用清单格式化与四路 RRF 融合。 |
-| `backend/src/services/rag_service.py` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag, src.services.rag_fusion | RAG 多路融合检索编排与 Trace 服务（纯融合/引用逻辑见 `rag_fusion.py`）。 |
+| `backend/src/services/rag_service.py` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_fusion | RAG 多路融合检索编排与 Trace 服务（纯融合/引用逻辑见 `rag_fusion.py`）。 |
 
 ## Frontend (`frontend/src/`)
 
 | File | Exports / Component |
 | :--- | :--- |
-| `frontend/src/App.vue` | App |
 | `frontend/src/api/client.ts` | UserInfo, AuthResponse, apiUrl, apiRequest, fetchAuthMode, devLogin, passcodeLogin, loginUser, registerUser, fetchMe |
 | `frontend/src/api/ragClient.ts` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, listDocuments, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
+| `frontend/src/App.vue` | App |
 | `frontend/src/components/CasePostRunnerView.vue` | CasePostRunnerView |
 | `frontend/src/components/CaseTableView.vue` | CaseTableView |
 | `frontend/src/components/ChunkInspector.vue` | ChunkInspector |

@@ -40,6 +40,10 @@ class AskRequest(BaseModel):
     law_boost_weight: float = Field(default=0.35, ge=0.0, le=2.0)
     enable_pkulaw: bool = Field(default=False)
     pkulaw_token: str | None = None
+    # 002：多轮历史（最多取最近 6 条 {role, content}）、低分拒答阈值（默认 0 关闭护栏）
+    history: list[dict[str, str]] = Field(default_factory=list)
+    min_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    auto_mcp_fallback: bool = False
 
 
 class SourceChunk(BaseModel):
@@ -103,6 +107,10 @@ class RetrieveResponse(BaseModel):
     traces: list[TraceStep]
     sources: list[SourceChunk]
     pkulaw_sources: list[PkulawHit] = Field(default_factory=list)
+    # 002：多轮指代改写词、低分拒答标记、低分自动 MCP 兜底标记
+    rewritten_query: str | None = None
+    refused: bool = False
+    mcp_fallback_triggered: bool = False
 
 
 class AskResponse(RetrieveResponse):
