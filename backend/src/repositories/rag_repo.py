@@ -10,7 +10,7 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
-from src.infra.tokenizer import tokenize_for_bm25
+from src.infra.tokenizer import encode_bm25_tokens
 from src.repositories.rag_search_repo import RagSearchMixin, _vec_literal
 
 _DOC_COLS = (
@@ -122,7 +122,7 @@ class RagRepo(RagSearchMixin):
             INSERT INTO rag_chunks (doc_id, chunk_index, content, tsv, embedding)
             VALUES (%s, %s, %s, to_tsvector('simple', %s), %s::vector);
         """
-        params = [(doc_id, idx, content, tokenize_for_bm25(content), _vec_literal(vec)) for idx, content, vec in rows]
+        params = [(doc_id, idx, content, encode_bm25_tokens(content), _vec_literal(vec)) for idx, content, vec in rows]
         async with self._pool.connection() as conn, conn.cursor() as cur:
             await cur.executemany(sql, params)
 

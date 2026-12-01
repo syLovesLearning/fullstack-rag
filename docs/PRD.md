@@ -93,6 +93,7 @@ flowchart LR
   - 支持两种回答模式：`retrieve_only`（纯检索溯源拼接）与 `llm`（结合召回上下文生成综合解答）。
   - 每次检索与问答返回完整 `TraceStep`（每步名称、耗时与命中数）以及带法名、条号、文件名、片段号和原文摘录的引用清单。
   - **Agentic 增强（backlog 002）**：已支持多轮指代词追问的查询改写（离线规则降级 / 真实 LLM）、基于最高 `vector_score`（而非 RRF 融合分）的低分拒答护栏（`min_score`，默认关闭以兼容旧调用），以及本地低分且未显式开启 MCP 时自动触发北大法宝 MCP 补查（`auto_mcp_fallback`，命中即解除拒答并将法条并入回答上下文）。
+  - **跨平台 BM25 与 Rerank 精排（backlog 003）**：中文 BM25 入库 `tsv` 与查询 `tsquery` 统一经 `encode_bm25_tokens` 编码为纯 ASCII 词元（中文单字/双字词→`z`+hex），使 PostgreSQL `simple` 配置在 macOS / Windows / Linux 任意 libc locale 下命中一致，修复 macOS PG17 把汉字归类为 blank 致中文 0 命中的陷阱；存量切片由 `backend/scripts/rebuild_bm25_tsv.py` 幂等回填。另新增可选 `RerankService` 精排层（`enable_rerank`，默认关闭）：融合后保留 `max(top_k*2,10)` 候选调用兼容 `POST /rerank` 的精排服务，未配置或接口 500/超时时安全降级为本地「查询词面覆盖率 + 实体法条锚点」重排，并写入 `4.5_rerank` Trace。
 
 ### FR-04：北大法宝 MCP 接入与双端对照调试
 

@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     embedding_model: str = "embedding-3"
     embedding_dim: int = 1024
 
+    # 003 可选 Rerank 精排：兼容 HTTP POST {base_url}/rerank；留空则启用本地词面+法条锚点降级重排
+    rerank_base_url: str = ""
+    rerank_model: str = "bge-reranker-v2-m3"
+
     pkulaw_mcp_url: str = "https://apim-gateway.pkulaw.com/mcp-law-search-service"
     pkulaw_access_token: str = ""
 

@@ -44,6 +44,8 @@ class AskRequest(BaseModel):
     history: list[dict[str, str]] = Field(default_factory=list)
     min_score: float = Field(default=0.0, ge=0.0, le=1.0)
     auto_mcp_fallback: bool = False
+    # 003：是否对四路融合候选做 Rerank 精排（默认关闭，保持旧行为；无 RERANK_BASE_URL 时走本地降级）
+    enable_rerank: bool = False
 
 
 class SourceChunk(BaseModel):

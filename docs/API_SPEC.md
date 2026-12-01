@@ -46,6 +46,18 @@
 
 > 低分且 MCP 补查命中有效条目时 `refused=false`，`/ask` 返回注明「本地知识库相关性低于阈值，已自动触发北大法宝 MCP 补查」的整理结果；补查仍无有效条目时维持拒答（`/ask` 返回以「未在本地知识库中检索到足够相关的法条或案例」开头的文案）。
 
+### 2.2 跨平台中文 BM25 与可选 Rerank 精排（backlog 003）
+
+**请求新增字段（`AskRequest`，同时适用于 `/retrieve` 与 `/ask`）：**
+
+| 字段 | 类型 | 默认 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `enable_rerank` | `bool` | `false` | 对四路融合候选二次精排：融合先保留 `max(top_k*2, 10)` 条候选喂给 Rerank，再截回 `top_k` 并保留法条保底配额 |
+
+**Rerank Trace**：响应 `traces` 在 `4_fusion` 之后新增 `step="4.5_rerank"`，`detail` 含 `provider`（`http`/`local`）、`degraded`、`elapsed_ms`、`candidate_count`、`final_count`。配置 `RERANK_BASE_URL` 时调用兼容 `POST {base}/rerank`（`{model, query, documents, top_n}` → `results:[{index, relevance_score}]`）的服务；未配置或接口 500/超时时安全降级为本地「查询词面覆盖率 + 实体法条锚点」重排，`degraded=true` 且不向客户端抛 500。
+
+**内部加固（接口无变化）**：中文 BM25 入库 `tsv` 与查询 `tsquery` 统一经 `encode_bm25_tokens` 编码为纯 ASCII 词元，使 PostgreSQL `simple` 配置在 macOS / Windows / Linux 任意 libc locale 下命中一致（修复 macOS PG17 把汉字归类为 blank 致中文 0 命中）。存量切片用 `python backend/scripts/rebuild_bm25_tsv.py` 幂等回填。
+
 ## 3. 北大法宝 MCP 接入（`api/rag.py`）
 
 | 方法 | 路径 | 权限 | 说明 |

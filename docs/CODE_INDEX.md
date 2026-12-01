@@ -18,19 +18,20 @@
 | `backend/src/infra/migrate.py` | run_migrate | src.config | 跨平台数据库自动建库与建表脚本：初始化 PG_DSN 并执行 init_db.sql。 |
 | `backend/src/infra/pkulaw_mcp.py` | parse_mcp_items, PkulawMcpClient | src.config | 北大法宝 Streamable HTTP MCP 客户端：完全对齐 Postman 直连格式，支持案例/法条一键检索与解析。 |
 | `backend/src/infra/postgres.py` | create_pg_pool, close_pg_pool | - | PostgreSQL 异步连接池生命周期管理（psycopg3）。 |
-| `backend/src/infra/tokenizer.py` | tokenize_for_bm25 | - | 中英文混合分词器：将中文连续片段拆为单字+双字词组，使 PostgreSQL simple tsvector 原生支持中文 BM25。 |
+| `backend/src/infra/tokenizer.py` | tokenize_for_bm25, encode_bm25_tokens | - | 中英文混合分词器：将中文连续片段拆为单字+双字词组，使 PostgreSQL simple tsvector 原生支持中文 BM25。 |
 | `backend/src/main.py` | lifespan, catch_exceptions_middleware, health | src.api, src.config, src.infra.http_client, src.infra.postgres | FastAPI 应用入口：托管 PostgreSQL 连接池、HTTPX 客户端与全局异常日志。 |
 | `backend/src/repositories/eval_repo.py` | EvalRepo | - | RAG 测试集与评测结果数据仓库。 |
 | `backend/src/repositories/rag_repo.py` | RagRepo | src.infra.tokenizer, src.repositories.rag_search_repo | RAG 文档与切片数据仓库（多路只读检索见 `rag_search_repo.RagSearchMixin`）。 |
-| `backend/src/repositories/rag_search_repo.py` | RagSearchMixin | - | RAG 多路检索查询 Mixin：pgvector 向量 / tsvector BM25 / 独立法条通道 / 法条→案例关联。 |
+| `backend/src/repositories/rag_search_repo.py` | RagSearchMixin | src.infra.tokenizer | RAG 多路检索查询 Mixin：pgvector 向量 / tsvector BM25 / 独立法条通道 / 法条→案例关联。 |
 | `backend/src/repositories/user_repo.py` | UserRepo | - | 用户与权限数据仓库（支持角色、分组与 PBKDF2 密码校验）。 |
 | `backend/src/schemas/auth.py` | AuthContext, DevLoginRequest, RegisterRequest, LoginRequest, PasscodeLoginRequest | - | 鉴权上下文与登录注册请求模型。 |
 | `backend/src/schemas/rag.py` | DocumentOut, ChunkItem, AskRequest, SourceChunk, PkulawHit, McpFetchRequest, McpFetchResponse, TraceStep, RetrieveResponse, AskResponse, EvalCaseCreate, EvalCaseUpdate, EvalCaseOut, EvalGenerateRequest, McpRawPostRequest | - | RAG 检索 Trace、双路混合检索、法条→案例关联增强与评测集模型。 |
 | `backend/src/services/eval_service.py` | EvalService | src.config, src.repositories.eval_repo, src.repositories.rag_repo, src.schemas.rag, src.services.rag_service | 测试集自动生成（支持本地规则提取与 LLM 生成）及批量召回评测服务。 |
 | `backend/src/services/ingest_service.py` | IngestService | src.config, src.repositories.rag_repo | 基于 LlamaIndex 与 Markdown 标题结构的流式解析、切片与分批向量化入库服务。 |
-| `backend/src/services/rag_agent_helpers.py` | rewrite_query, compute_max_relevance, should_refuse, format_pkulaw_hits, generate_answer | src.config, src.schemas.rag, src.services.rag_fusion | 002 Agentic RAG 辅助逻辑：多轮指代改写、相关性归一、低分拒答与 MCP 命中格式化。 |
+| `backend/src/services/rag_agent_helpers.py` | rewrite_query, compute_max_relevance, should_refuse, format_pkulaw_hits, generate_answer, resolve_guard_and_pkulaw | src.config, src.schemas.rag, src.services.rag_fusion | 002 Agentic RAG 辅助逻辑：多轮指代改写、相关性归一、低分拒答与 MCP 命中格式化。 |
 | `backend/src/services/rag_fusion.py` | chunk_reference, format_citations, fuse_rrf | src.infra.law_linker, src.schemas.rag | RAG 纯逻辑工具：引用标签提取、引用清单格式化与四路 RRF 融合。 |
-| `backend/src/services/rag_service.py` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_fusion | RAG 多路融合检索编排与 Trace 服务（纯融合/引用逻辑见 `rag_fusion.py`）。 |
+| `backend/src/services/rag_service.py` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_fusion, src.services.rerank_service | RAG 多路融合检索编排与 Trace 服务：融合见 rag_fusion，改写/拒答/MCP 兜底见 rag_agent_helpers，Rerank 精排见 rerank_service。 |
+| `backend/src/services/rerank_service.py` | apply_law_floor, RerankService | src.config, src.infra.law_linker, src.infra.tokenizer, src.schemas.rag | 003 可选 Rerank 精排层。 |
 
 ## Frontend (`frontend/src/`)
 

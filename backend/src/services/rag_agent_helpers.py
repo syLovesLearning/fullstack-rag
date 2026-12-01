@@ -7,10 +7,12 @@
   纯 BM25（无向量分）时才回落取融合 score 最大值。
 """
 
+import time
+
 import httpx
 
 from src.config import settings
-from src.schemas.rag import PkulawHit, SourceChunk
+from src.schemas.rag import PkulawHit, SourceChunk, TraceStep
 from src.services.rag_fusion import chunk_reference
 
 # 指代词集合（契约第 2.2 节逐字列举）
@@ -131,3 +133,50 @@ async def generate_answer(
     )
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]["content"]
+
+
+async def resolve_guard_and_pkulaw(
+    *,
+    traces: list[TraceStep],
+    min_score: float,
+    sources: list[SourceChunk],
+    enable_pkulaw: bool,
+    auto_mcp_fallback: bool,
+    effective_query: str,
+    top_k: int,
+    pkulaw_token: str | None,
+    pkulaw_client,
+) -> tuple[list[PkulawHit], bool, bool]:
+    """002 编排（自 rag_service 下沉，行为不变）：低分护栏 + 北大法宝对照 / 自动兜底。
+
+    原地向 traces 追加 `4.5_score_guard` 与 `5_pkulaw_mcp[_fallback]`，
+    返回 (pkulaw_hits, refused, mcp_fallback_triggered)。
+    """
+    below, max_rel = should_refuse(sources, min_score)
+    traces.append(TraceStep(
+        step="4.5_score_guard", title="低分拒答护栏 (Score Guard)", elapsed_ms=0,
+        detail={"max_relevance": round(max_rel, 4), "min_score": min_score, "below_threshold": below},
+    ))
+    hits: list[PkulawHit] = []
+    fallback = False
+    if enable_pkulaw:
+        t4 = time.perf_counter()
+        res = await pkulaw_client.search_laws(effective_query, top_k, pkulaw_token)
+        hits = [PkulawHit(**item) for item in res.get("items", [])]
+        traces.append(TraceStep(
+            step="5_pkulaw_mcp", title="北大法宝 MCP 法规检索对照", elapsed_ms=int((time.perf_counter() - t4) * 1000),
+            detail={"hit_count": len(hits), "error": res.get("error") or None},
+        ))
+    elif below and auto_mcp_fallback:
+        # 本地低分且未显式开 MCP：自动兜底补查，命中有效条目即解除拒答
+        fallback = True
+        t4 = time.perf_counter()
+        res = await pkulaw_client.search_laws(effective_query, top_k, pkulaw_token)
+        hits = [PkulawHit(**item) for item in res.get("items", [])]
+        if hits:
+            below = False
+        traces.append(TraceStep(
+            step="5_pkulaw_mcp_fallback", title="低分自动触发北大法宝 MCP 补查", elapsed_ms=int((time.perf_counter() - t4) * 1000),
+            detail={"hit_count": len(hits), "rescued": not below, "error": res.get("error") or None},
+        ))
+    return hits, below, fallback

@@ -9,6 +9,8 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
+from src.infra.tokenizer import encode_bm25_tokens
+
 _LAW_FILTER = (
     "NOT (d.file_name LIKE '(%%' OR d.file_name LIKE '（%%' OR c.content LIKE '[案例:%%') "
     "AND (d.file_name LIKE 'L%%' OR c.content LIKE '[法条:%%' OR d.file_name LIKE '%%法%%' "
@@ -20,6 +22,12 @@ _LAW_FILTER = (
 def _vec_literal(vec: list[float]) -> str:
     """将浮点向量格式化为 pgvector 字面量 '[1.000000,2.000000]'。"""
     return "[" + ",".join(f"{v:.6f}" for v in vec) + "]"
+
+
+def _bm25_tsquery(raw: str) -> str:
+    """003：查询侧与入库 tsv 同源走 encode_bm25_tokens，输出纯 ASCII 的 OR tsquery；无词元返回空串。"""
+    terms = list(dict.fromkeys(encode_bm25_tokens(raw).split()))
+    return " | ".join(terms)
 
 
 class RagSearchMixin:
@@ -50,10 +58,11 @@ class RagSearchMixin:
     async def search_bm25(
         self, bm25_tokens: str, limit: int, doc_ids: list[UUID] | None = None
     ) -> list[dict[str, Any]]:
-        if not bm25_tokens.strip():
+        tsquery = _bm25_tsquery(bm25_tokens)
+        if not tsquery:
             return []
         where = "WHERE d.status = 'READY' AND c.tsv @@ query"
-        params: list[Any] = [bm25_tokens]
+        params: list[Any] = [tsquery]
         if doc_ids:
             where += " AND c.doc_id = ANY(%s)"
             params.append(doc_ids)
@@ -87,7 +96,7 @@ class RagSearchMixin:
                 {where} ORDER BY c.embedding <=> %s::vector LIMIT %s;
             """
             exec_params = [vec_str, *params, vec_str, limit]
-        elif bm25_tokens.strip():
+        elif tsq := _bm25_tsquery(bm25_tokens):
             sql = f"""
                 WITH q AS (SELECT to_tsquery('simple', %s) AS query)
                 SELECT c.id AS chunk_id, c.doc_id, d.file_name, c.chunk_index, c.content,
@@ -95,7 +104,7 @@ class RagSearchMixin:
                 FROM rag_chunks c JOIN rag_documents d ON d.id = c.doc_id CROSS JOIN q
                 {where} AND c.tsv @@ query ORDER BY score DESC LIMIT %s;
             """
-            exec_params = [bm25_tokens, *params, limit]
+            exec_params = [tsq, *params, limit]
         else:
             return []
         async with self._pool.connection() as conn, conn.cursor() as cur:

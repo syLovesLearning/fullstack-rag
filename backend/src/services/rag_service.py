@@ -1,8 +1,5 @@
-"""RAG 多路融合检索编排与 Trace 服务（纯融合/引用逻辑见 `rag_fusion.py`）。
-
-001A 重构：RRF 融合与引用格式化已拆为 rag_fusion 纯函数；本类仅保留检索编排
-（retrieve / ask / _generate_answer），对外接口 100% 不变。
-`_chunk_reference` / `_format_citations` 以导入别名方式 re-export，兼容旧测试。
+"""RAG 多路融合检索编排与 Trace 服务：融合见 rag_fusion，改写/拒答/MCP 兜底见 rag_agent_helpers，Rerank 精排见 rerank_service。
+`_chunk_reference` / `_format_citations` 以导入别名 re-export 兼容旧测试，对外接口 100% 不变。
 """
 
 import time
@@ -16,18 +13,19 @@ from src.infra.law_linker import build_case_like_patterns, extract_substantive_a
 from src.infra.pkulaw_mcp import PkulawMcpClient
 from src.infra.tokenizer import tokenize_for_bm25
 from src.repositories.rag_repo import RagRepo
-from src.schemas.rag import AskRequest, AskResponse, PkulawHit, RetrieveResponse, SourceChunk, TraceStep
+from src.schemas.rag import AskRequest, AskResponse, RetrieveResponse, SourceChunk, TraceStep
 from src.services.rag_agent_helpers import (
     format_pkulaw_hits,
     generate_answer,
+    resolve_guard_and_pkulaw,
     rewrite_query,
-    should_refuse,
 )
 from src.services.rag_fusion import (
     chunk_reference as _chunk_reference,
     format_citations as _format_citations,
     fuse_rrf,
 )
+from src.services.rerank_service import RerankService
 
 
 class RagService:
@@ -36,6 +34,7 @@ class RagService:
         self._embed = embed_model
         self._http = http_client
         self._pkulaw = PkulawMcpClient(http_client)
+        self._rerank = RerankService(http_client)
 
     def _fuse_rrf(
         self,
@@ -118,10 +117,12 @@ class RagService:
             ))
 
         t3 = time.perf_counter()
+        # 003：开启 Rerank 时融合阶段先保留 max(top_k*2, 10) 候选喂给精排，再截断回 top_k
+        fuse_top = max(payload.top_k * 2, 10) if payload.enable_rerank else payload.top_k
         sources = self._fuse_rrf(
             vec_rows if mode in ("hybrid", "vector") else [],
             bm25_rows if mode in ("hybrid", "bm25") else [],
-            law_rows, law_case_rows, payload.rrf_k, payload.top_k, payload.law_boost_weight, anchor_labels,
+            law_rows, law_case_rows, payload.rrf_k, fuse_top, payload.law_boost_weight, anchor_labels,
         )
         traces.append(TraceStep(
             step="4_fusion", title=f"多路融合与法条保底 ({mode})", elapsed_ms=int((time.perf_counter() - t3) * 1000),
@@ -129,35 +130,21 @@ class RagService:
                     "law_boosted_cases": sum(1 for s in sources if s.law_link_score)},
         ))
 
-        # 002：低分拒答护栏（相关性取 vector_score，而非 RRF 融合分）
-        below, max_rel = should_refuse(sources, payload.min_score)
-        traces.append(TraceStep(
-            step="4.5_score_guard", title="低分拒答护栏 (Score Guard)", elapsed_ms=0,
-            detail={"max_relevance": round(max_rel, 4), "min_score": payload.min_score, "below_threshold": below},
-        ))
+        # 003：Rerank 精排（HTTP /rerank；未配置或异常时本地词面+法条锚点降级），位于融合之后、护栏之前
+        if payload.enable_rerank:
+            sources, rerank_detail = await self._rerank.rerank(effective_query, sources, payload.top_k)
+            traces.append(TraceStep(
+                step="4.5_rerank", title="Rerank 精排 (Query-Chunk Re-rank)",
+                elapsed_ms=rerank_detail.get("elapsed_ms", 0), detail=rerank_detail,
+            ))
 
-        pkulaw_hits: list[PkulawHit] = []
-        mcp_fallback = False
-        if payload.enable_pkulaw:
-            t4 = time.perf_counter()
-            pku_res = await self._pkulaw.search_laws(effective_query, payload.top_k, payload.pkulaw_token)
-            pkulaw_hits = [PkulawHit(**item) for item in pku_res.get("items", [])]
-            traces.append(TraceStep(
-                step="5_pkulaw_mcp", title="北大法宝 MCP 法规检索对照", elapsed_ms=int((time.perf_counter() - t4) * 1000),
-                detail={"hit_count": len(pkulaw_hits), "error": pku_res.get("error") or None},
-            ))
-        elif below and payload.auto_mcp_fallback:
-            # 本地低分且未显式开 MCP：自动兜底补查，命中有效条目即解除拒答
-            mcp_fallback = True
-            t4 = time.perf_counter()
-            pku_res = await self._pkulaw.search_laws(effective_query, payload.top_k, payload.pkulaw_token)
-            pkulaw_hits = [PkulawHit(**item) for item in pku_res.get("items", [])]
-            if pkulaw_hits:
-                below = False
-            traces.append(TraceStep(
-                step="5_pkulaw_mcp_fallback", title="低分自动触发北大法宝 MCP 补查", elapsed_ms=int((time.perf_counter() - t4) * 1000),
-                detail={"hit_count": len(pkulaw_hits), "rescued": not below, "error": pku_res.get("error") or None},
-            ))
+        # 002：低分护栏 + 北大法宝对照 / 自动兜底（编排下沉 helper；相关性取 vector_score 而非 RRF 分）
+        pkulaw_hits, below, mcp_fallback = await resolve_guard_and_pkulaw(
+            traces=traces, min_score=payload.min_score, sources=sources,
+            enable_pkulaw=payload.enable_pkulaw, auto_mcp_fallback=payload.auto_mcp_fallback,
+            effective_query=effective_query, top_k=payload.top_k,
+            pkulaw_token=payload.pkulaw_token, pkulaw_client=self._pkulaw,
+        )
 
         return RetrieveResponse(
             query=payload.question, search_mode=mode, provider=settings.embedding_provider,
