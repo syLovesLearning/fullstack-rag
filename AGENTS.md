@@ -41,9 +41,9 @@
 3. **考卷落地、强验证与轻量审稿打包（Verification & Review-Zip Gate）**
    - ZCode 必须把 `backlog` 中的 `TC-01 ~ TC-N` 逐条落成 `backend/tests/` 可执行测试。
    - **链路结尾强制动作**（作为工程交付的一部分，缺一不可）：
-     1. 运行 `make test` 确保全部测试通过；
-     2. 运行 `python scripts/gen_code_index.py` 刷新代码地图；
-     3. 运行 **`python pack_review.py`** 生成带 `MMDD-HHMM` 时间戳的轻量审稿 `.zip`（仅含变更/新增文件、任务单与 `git diff` 补丁，自动排除 `data/`、`.venv`、`node_modules`、`.env`；仅允许将该输出包写入父级目录，不得反向读取父级目录其他文件）。
+     1. 运行 `python scripts/verify.py`（跨平台一键执行全量测试、前端构建/类型检查、200 行红线扫描与 `CODE_INDEX.md` 刷新；Unix 下也可 `make test`）；
+     2. 运行 **`python pack_review.py`** 生成带 `MMDD-HHMM` 时间戳的轻量审稿 `.zip`（自动包含工作区及当前分支相对 `master` 的已提交变更与 `git diff` 补丁，排除 `data/`、`.venv`、`node_modules`、`.env`；仅允许将该输出包写入父级目录，不得反向读取父级目录其他文件）。
+   - **多 Agent 并行防冲突约定**：多分支并行施工时，施工分支仅修改业务代码与本单 `TC` 测试；`docs/PRD.md` 状态收口统一在合入 `master` 时由 Reviewer 处理。
    - **完工交付必须固定贴出以下 4 项内容**：
      1. 生成的 **`fullstack-rag-review-*.zip` 完整路径与文件大小**；
      2. **`git diff --stat`**（证明未越界修改无关文件）；

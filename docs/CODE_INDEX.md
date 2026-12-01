@@ -7,7 +7,7 @@
 | File | Exports | Internal Deps | Summary |
 | :--- | :--- | :--- | :--- |
 | `backend/src/api/auth.py` | dev_login, register, login, get_me, passcode_login, get_auth_mode | src.api.deps, src.config, src.repositories.user_repo, src.schemas.auth | 鉴权接口：支持开发一键登录、个人密钥门禁、正式注册与密码登录。 |
-| `backend/src/api/cases.py` | get_law_graph, reextract_document | src.api.deps, src.config, src.repositories.rag_repo, src.schemas.auth, src.schemas.law_graph, src.schemas.rag, src.services.law_graph_service | 案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）与法条→案例关联图谱接口。 |
+| `backend/src/api/cases.py` | estimate_compensation_endpoint, get_law_graph, reextract_document | src.api.deps, src.config, src.repositories.rag_repo, src.schemas.auth, src.schemas.compensation, src.schemas.law_graph, src.schemas.rag, src.services.compensation_service, src.services.law_graph_service | 案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）与法条→案例关联图谱接口。 |
 | `backend/src/api/deps.py` | create_access_token, get_user_repo, get_rag_repo, get_eval_repo, get_pkulaw_client, get_ingest_service, get_rag_service, get_eval_service, get_current_auth, require_writable | src.config, src.infra.embeddings, src.infra.pkulaw_mcp, src.repositories.eval_repo, src.repositories.rag_repo, src.repositories.user_repo, src.schemas.auth, src.services.eval_service, src.services.ingest_service, src.services.rag_service | FastAPI 依赖注入装配与 JWT 鉴权。 |
 | `backend/src/api/eval.py` | list_eval_cases, create_eval_case, update_eval_case, delete_eval_case, generate_eval_cases, run_eval_suite | src.api.deps, src.repositories.eval_repo, src.schemas.auth, src.schemas.rag, src.services.eval_service | RAG 测试集维护与批量命中率评测路由。 |
 | `backend/src/api/rag.py` | get_pkulaw_status, mcp_post_raw, mcp_fetch_data, list_documents, list_document_chunks, upload_document, delete_document, retrieve_chunks, ask_question, ask_question_stream | src.api.deps, src.config, src.infra.pkulaw_mcp, src.repositories.rag_repo, src.schemas.auth, src.schemas.rag, src.services.ingest_service, src.services.rag_service, src.services.rag_stream_service | RAG 路由：大文件流式上传、切片检视、召回命中测试、MCP 文书/内容获取接口与问答。 |
@@ -25,8 +25,10 @@
 | `backend/src/repositories/rag_search_repo.py` | RagSearchMixin | src.infra.tokenizer | RAG 多路检索查询 Mixin：pgvector 向量 / tsvector BM25 / 独立法条通道 / 法条→案例关联。 |
 | `backend/src/repositories/user_repo.py` | UserRepo | - | 用户与权限数据仓库（支持角色、分组与 PBKDF2 密码校验）。 |
 | `backend/src/schemas/auth.py` | AuthContext, DevLoginRequest, RegisterRequest, LoginRequest, PasscodeLoginRequest | - | 鉴权上下文与登录注册请求模型。 |
+| `backend/src/schemas/compensation.py` | CompensationRequest, CompensationResult | - | 010 确定性赔偿试算 Schema（纯规则，不依赖 LLM / 数据库）。 |
 | `backend/src/schemas/law_graph.py` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse | - | 004/005 法条→案例关联图谱与完整法条正文 Pydantic 模型。 |
 | `backend/src/schemas/rag.py` | DocumentOut, ChunkItem, AskRequest, SourceChunk, PkulawHit, McpFetchRequest, McpFetchResponse, TraceStep, RetrieveResponse, AskResponse, EvalCaseCreate, EvalCaseUpdate, EvalCaseOut, EvalGenerateRequest, McpRawPostRequest, PagedDocumentsOut | - | RAG 检索 Trace、双路混合检索、法条→案例关联增强与评测集模型。 |
+| `backend/src/services/compensation_service.py` | parse_tenure_months, parse_salary_yuan, calc_n_years, estimate_compensation | src.schemas.compensation | 010 纯规则赔偿试算引擎：零 IO、零 LLM、零数据库，数字 100% 可预测可审计。 |
 | `backend/src/services/eval_service.py` | EvalService | src.config, src.infra.law_linker, src.repositories.eval_repo, src.repositories.rag_repo, src.schemas.rag, src.services.rag_service | 测试集自动生成（支持本地规则提取与 LLM 生成）及批量召回评测服务。 |
 | `backend/src/services/ingest_service.py` | IngestService | src.config, src.repositories.rag_repo | 基于 LlamaIndex 与 Markdown 标题结构的流式解析、切片与分批向量化入库服务。 |
 | `backend/src/services/law_graph_service.py` | LawGraphService | src.infra.law_linker, src.schemas.law_graph | 004/005 法条→案例关联图谱聚合服务（纯内存聚合 + 完整法条原文切片反查）。 |
@@ -42,6 +44,7 @@
 | File | Exports / Component |
 | :--- | :--- |
 | `frontend/src/api/client.ts` | UserInfo, AuthResponse, apiUrl, apiRequest, fetchAuthMode, devLogin, passcodeLogin, loginUser, registerUser, fetchMe |
+| `frontend/src/api/compensationClient.ts` | CompensationRequest, CompensationResult, estimateCompensation |
 | `frontend/src/api/lawGraphClient.ts` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse, fetchLawGraph |
 | `frontend/src/api/ragClient.ts` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, PagedDocuments, listDocuments, listDocumentsPaged, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
 | `frontend/src/api/ragStreamClient.ts` | StreamAskHandlers, streamAskQuestion |
@@ -50,6 +53,7 @@
 | `frontend/src/components/CaseTableView.vue` | CaseTableView |
 | `frontend/src/components/ChatThreadPanel.vue` | ChatThreadPanel |
 | `frontend/src/components/ChunkInspector.vue` | ChunkInspector |
+| `frontend/src/components/CompensationCard.vue` | CompensationCard |
 | `frontend/src/components/EvalManager.vue` | EvalManager |
 | `frontend/src/components/KnowledgeBaseView.vue` | KnowledgeBaseView |
 | `frontend/src/components/LaborLawSpecialView.vue` | LaborLawSpecialView |
@@ -58,6 +62,7 @@
 | `frontend/src/components/PasscodeGate.vue` | PasscodeGate |
 | `frontend/src/components/RetrievalComparePanel.vue` | RetrievalComparePanel |
 | `frontend/src/components/TracePanel.vue` | TracePanel |
+| `frontend/src/components/WorkspaceSidebar.vue` | WorkspaceSidebar |
 | `frontend/src/composables/useChatHistory.ts` | ChatRecord, ChatThread, useChatHistory |
 | `frontend/src/data/pkulawPresets.ts` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
 | `frontend/src/main.ts` | - |

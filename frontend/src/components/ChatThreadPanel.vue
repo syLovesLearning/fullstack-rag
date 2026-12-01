@@ -2,9 +2,10 @@
 import { ref } from 'vue'
 import type { ChatRecord } from '../composables/useChatHistory'
 import { renderRichText } from '../utils/richCitation'
+import CompensationCard from './CompensationCard.vue'
 import TracePanel from './TracePanel.vue'
 
-defineProps<{ messages: ChatRecord[] }>()
+defineProps<{ messages: ChatRecord[]; token?: string; caseSlots?: Record<string, string> }>()
 const emit = defineEmits<{ (e: 'cite', idx: number): void }>()
 
 const expandedTrace = ref<Record<string, boolean>>({})
@@ -46,6 +47,7 @@ function onCiteClick(e: Event) {
         </button>
       </div>
     </div>
+    <CompensationCard v-if="token && messages.length" :token="token" :slots="caseSlots" />
   </div>
 </template>
 

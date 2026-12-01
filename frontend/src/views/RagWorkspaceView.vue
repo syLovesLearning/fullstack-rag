@@ -7,6 +7,7 @@ import {
 import { streamAskQuestion } from '../api/ragStreamClient'
 import ChatThreadPanel from '../components/ChatThreadPanel.vue'
 import RetrievalComparePanel from '../components/RetrievalComparePanel.vue'
+import WorkspaceSidebar, { type NavKey } from '../components/WorkspaceSidebar.vue'
 import { useChatHistory } from '../composables/useChatHistory'
 
 const KnowledgeBaseView = defineAsyncComponent(() => import('../components/KnowledgeBaseView.vue'))
@@ -16,7 +17,6 @@ const ChunkInspector = defineAsyncComponent(() => import('../components/ChunkIns
 const EvalManager = defineAsyncComponent(() => import('../components/EvalManager.vue'))
 
 const props = defineProps<{ token: string }>()
-type NavKey = 'hit' | 'kb' | 'cases' | 'graph' | 'chunks' | 'eval'
 const NAV_ITEMS: { key: NavKey; title: string; desc: string }[] = [
   { key: 'hit', title: '双路问答 & Trace', desc: '多会话线程 + 引用下钻' },
   { key: 'kb', title: '本地知识库管理', desc: '分页检索 / 上传 / 限定范围' },
@@ -112,34 +112,11 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
 
 <template>
   <div class="shell">
-    <aside class="sidebar">
-      <nav class="nav-menu">
-        <button v-for="item in NAV_ITEMS" :key="item.key" class="nav-btn" :class="{ active: activeNav === item.key }" @click="activeNav = item.key">
-          <span class="nav-t">{{ item.title }}</span>
-          <span class="nav-d">{{ item.desc }}</span>
-        </button>
-      </nav>
-      <div class="scope-box" @click="activeNav = 'kb'">
-        <strong>检索范围限定</strong>
-        <span class="muted">{{ selectedDocIds.length ? `已勾选 ${selectedDocIds.length} 篇文档` : '全部已就绪文档（点此管理）' }}</span>
-      </div>
-      <div v-if="activeNav === 'hit'" class="hist-box">
-        <div class="hist-head">
-          <strong>会话线程 ({{ threads.length }}/10)</strong>
-          <button class="mini-btn" @click="createThread">＋ 新建</button>
-        </div>
-        <div class="hist-list">
-          <div v-for="t in threads" :key="t.id" class="hist-item" :class="{ active: activeThreadId === t.id }" @click="switchThread(t.id)">
-            <div class="h-q" :title="t.title">{{ t.title }}</div>
-            <div class="h-meta">
-              <span>{{ t.messages.length }} 轮 · {{ t.updatedAt }}</span>
-              <button class="del-btn" @click.stop="deleteThread(t.id)">删</button>
-            </div>
-          </div>
-        </div>
-        <button v-if="threads.some((t) => t.messages.length)" class="clear-btn" @click="clearThreads">清空全部会话</button>
-      </div>
-    </aside>
+    <WorkspaceSidebar
+      v-model:active-nav="activeNav" :nav-items="NAV_ITEMS" :selected-count="selectedDocIds.length"
+      :threads="threads" :active-thread-id="activeThreadId"
+      @create-thread="createThread" @switch-thread="switchThread" @delete-thread="deleteThread" @clear-threads="clearThreads"
+    />
     <main class="main-panel">
       <template v-if="activeNav === 'hit'">
         <div class="toolbar">
@@ -187,13 +164,12 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
 
 <style scoped>
 .shell { display: grid; grid-template-columns: 260px 1fr; gap: 14px; padding: 14px; max-width: 1600px; margin: 0 auto; align-items: start; }
-.sidebar, .nav-menu, .scope-box, .hist-box, .hist-list, .ask-box { display: flex; flex-direction: column; gap: 8px; }
-.nav-menu, .scope-box, .hist-box, .main-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
-.scope-box { cursor: pointer; font-size: 12px; } .scope-box:hover { border-color: var(--primary); } .main-panel { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 82vh; }
-.nav-btn { text-align: left; border: 1px solid transparent; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
-.nav-btn:hover { background: #f8fafc; } .nav-btn.active { background: var(--primary-soft); border-color: #bfdbfe; } .nav-t { font-size: 13px; font-weight: 600; color: var(--text); } .nav-btn.active .nav-t { color: var(--primary); } .nav-d, .muted { font-size: 11px; color: var(--muted); }
-.hist-head, .h-meta, .toolbar, .src-head, .slots-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; } .toolbar, .slots-bar { justify-content: flex-start; } .hist-list { max-height: 36vh; overflow-y: auto; }
-.hist-item { border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; } .hist-item.active { border-color: var(--primary); background: var(--primary-soft); } .h-q { font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.h-meta { font-size: 10px; color: var(--muted); } .del-btn { border: none; background: transparent; color: var(--err); cursor: pointer; font-size: 11px; padding: 0; } .sel, .num { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; } .num { width: 50px; } .chk { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
-.ask-box textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; } .mini-btn, .clear-btn { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 6px; font-size: 11px; padding: 2px 8px; cursor: pointer; } .clear-btn { color: var(--muted); margin-top: 4px; } .cite-src { border-top: 1px dashed var(--border); padding-top: 10px; } .src-head { justify-content: flex-start; margin-bottom: 8px; } .src-head strong { font-size: 13px; } .err { margin: 0; color: var(--err); font-size: 12px; } @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
+.ask-box { display: flex; flex-direction: column; gap: 8px; }
+.main-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 82vh; }
+.toolbar, .src-head, .slots-bar { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: wrap; }
+.sel, .num { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; } .num { width: 50px; }
+.chk, .muted { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.ask-box textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; }
+.cite-src { border-top: 1px dashed var(--border); padding-top: 10px; } .src-head { margin-bottom: 8px; } .src-head strong { font-size: 13px; }
+.err { margin: 0; color: var(--err); font-size: 12px; } @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
 </style>
