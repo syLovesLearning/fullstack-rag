@@ -1,4 +1,8 @@
-"""RAG 文档与多路索引（pgvector + tsvector BM25 + 独立法条通道 + 法条→案例关联）数据仓库。"""
+"""RAG 文档与切片数据仓库（多路只读检索见 `rag_search_repo.RagSearchMixin`）。
+
+001A 重构：4 路检索方法已拆至 RagSearchMixin，本类仅保留文档/切片 CRUD；
+`RagRepo` 继承 Mixin，对外公开方法名、参数签名、返回结构 100% 不变。
+"""
 
 import json
 from typing import Any
@@ -7,24 +11,15 @@ from uuid import UUID
 from psycopg_pool import AsyncConnectionPool
 
 from src.infra.tokenizer import tokenize_for_bm25
+from src.repositories.rag_search_repo import RagSearchMixin, _vec_literal
 
 _DOC_COLS = (
     "id, file_name, file_size, status, total_chunks, processed_chunks, error_msg, "
     "claims, outcomes, favor_party, favor_reason, case_detail, created_at"
 )
-_LAW_FILTER = (
-    "NOT (d.file_name LIKE '(%%' OR d.file_name LIKE '（%%' OR c.content LIKE '[案例:%%') "
-    "AND (d.file_name LIKE 'L%%' OR c.content LIKE '[法条:%%' OR d.file_name LIKE '%%法%%' "
-    "OR d.file_name LIKE '%%条例%%' OR d.file_name LIKE '%%解释%%' OR d.file_name LIKE '%%办法%%' "
-    "OR d.file_name LIKE '%%规定%%' OR d.file_name LIKE '%%规则%%' OR d.file_name LIKE '%%意见%%' OR d.file_name LIKE '%%通知%%')"
-)
 
 
-def _vec_literal(vec: list[float]) -> str:
-    return "[" + ",".join(f"{v:.6f}" for v in vec) + "]"
-
-
-class RagRepo:
+class RagRepo(RagSearchMixin):
     def __init__(self, pool: AsyncConnectionPool) -> None:
         self._pool = pool
 
@@ -135,107 +130,3 @@ class RagRepo:
         async with self._pool.connection() as conn, conn.cursor() as cur:
             await cur.execute("DELETE FROM rag_documents WHERE id = %s;", (doc_id,))
             return cur.rowcount > 0
-
-    async def search_vector(
-        self, query_vec: list[float], limit: int, doc_ids: list[UUID] | None = None
-    ) -> list[dict[str, Any]]:
-        vec_str = _vec_literal(query_vec)
-        where = "WHERE d.status = 'READY'"
-        params: list[Any] = [vec_str]
-        if doc_ids:
-            where += " AND c.doc_id = ANY(%s)"
-            params.append(doc_ids)
-        params.extend([vec_str, limit])
-        sql = f"""
-            SELECT c.id AS chunk_id, c.doc_id, d.file_name, c.chunk_index, c.content,
-                   ROUND((1 - (c.embedding <=> %s::vector))::numeric, 4)::float AS score
-            FROM rag_chunks c JOIN rag_documents d ON d.id = c.doc_id
-            {where} ORDER BY c.embedding <=> %s::vector LIMIT %s;
-        """
-        async with self._pool.connection() as conn, conn.cursor() as cur:
-            await cur.execute(sql, params)
-            return [dict(r) for r in await cur.fetchall()]
-
-    async def search_bm25(
-        self, bm25_tokens: str, limit: int, doc_ids: list[UUID] | None = None
-    ) -> list[dict[str, Any]]:
-        if not bm25_tokens.strip():
-            return []
-        where = "WHERE d.status = 'READY' AND c.tsv @@ query"
-        params: list[Any] = [bm25_tokens]
-        if doc_ids:
-            where += " AND c.doc_id = ANY(%s)"
-            params.append(doc_ids)
-        params.append(limit)
-        sql = f"""
-            WITH q AS (SELECT to_tsquery('simple', %s) AS query)
-            SELECT c.id AS chunk_id, c.doc_id, d.file_name, c.chunk_index, c.content,
-                   ROUND(ts_rank_cd(c.tsv, query)::numeric, 4)::float AS score
-            FROM rag_chunks c JOIN rag_documents d ON d.id = c.doc_id CROSS JOIN q
-            {where} ORDER BY score DESC LIMIT %s;
-        """
-        async with self._pool.connection() as conn, conn.cursor() as cur:
-            await cur.execute(sql, params)
-            return [dict(r) for r in await cur.fetchall()]
-
-    async def search_law_chunks(
-        self, query_vec: list[float] | None, bm25_tokens: str, limit: int = 3, doc_ids: list[UUID] | None = None
-    ) -> list[dict[str, Any]]:
-        """独立法条召回通道：只在法条/司法解释文档中检索，避免被海量案例挤出 Top-K。"""
-        where = f"WHERE d.status = 'READY' AND {_LAW_FILTER}"
-        params: list[Any] = []
-        if doc_ids:
-            where += " AND c.doc_id = ANY(%s)"
-            params.append(doc_ids)
-        if query_vec is not None:
-            vec_str = _vec_literal(query_vec)
-            sql = f"""
-                SELECT c.id AS chunk_id, c.doc_id, d.file_name, c.chunk_index, c.content,
-                       ROUND((1 - (c.embedding <=> %s::vector))::numeric, 4)::float AS score
-                FROM rag_chunks c JOIN rag_documents d ON d.id = c.doc_id
-                {where} ORDER BY c.embedding <=> %s::vector LIMIT %s;
-            """
-            exec_params = [vec_str, *params, vec_str, limit]
-        elif bm25_tokens.strip():
-            sql = f"""
-                WITH q AS (SELECT to_tsquery('simple', %s) AS query)
-                SELECT c.id AS chunk_id, c.doc_id, d.file_name, c.chunk_index, c.content,
-                       ROUND(ts_rank_cd(c.tsv, query)::numeric, 4)::float AS score
-                FROM rag_chunks c JOIN rag_documents d ON d.id = c.doc_id CROSS JOIN q
-                {where} AND c.tsv @@ query ORDER BY score DESC LIMIT %s;
-            """
-            exec_params = [bm25_tokens, *params, limit]
-        else:
-            return []
-        async with self._pool.connection() as conn, conn.cursor() as cur:
-            await cur.execute(sql, exec_params)
-            return [dict(r) for r in await cur.fetchall()]
-
-    async def search_cases_by_articles(
-        self, patterns: list[str], limit: int, doc_ids: list[UUID] | None = None
-    ) -> list[dict[str, Any]]:
-        if not patterns:
-            return []
-        where = (
-            "WHERE d.status = 'READY' AND (d.file_name LIKE '(%%' OR d.file_name LIKE '（%%' OR c.content LIKE '[案例:%%') "
-            "AND (d.case_detail::text ILIKE ANY(%s) OR c.content ILIKE ANY(%s))"
-        )
-        params: list[Any] = [patterns, patterns]
-        if doc_ids:
-            where += " AND c.doc_id = ANY(%s)"
-            params.append(doc_ids)
-        params.append(limit)
-        sql = f"""
-            SELECT DISTINCT ON (c.doc_id)
-                   c.id AS chunk_id, c.doc_id, d.file_name, c.chunk_index, c.content,
-                   CASE
-                     WHEN c.content LIKE '%%本院认为%%' THEN 1.0
-                     WHEN c.content LIKE '%%裁判结果%%' THEN 0.9
-                     ELSE 0.75
-                   END::float AS score
-            FROM rag_chunks c JOIN rag_documents d ON d.id = c.doc_id
-            {where} ORDER BY c.doc_id, score DESC, c.chunk_index ASC LIMIT %s;
-        """
-        async with self._pool.connection() as conn, conn.cursor() as cur:
-            await cur.execute(sql, params)
-            return [dict(r) for r in await cur.fetchall()]

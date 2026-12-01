@@ -1,6 +1,10 @@
-"""RAG 多路融合检索（Vector + BM25 + 独立法条通道 + 法条→案例关联加权）与 Trace 服务。"""
+"""RAG 多路融合检索编排与 Trace 服务（纯融合/引用逻辑见 `rag_fusion.py`）。
 
-import re
+001A 重构：RRF 融合与引用格式化已拆为 rag_fusion 纯函数；本类仅保留检索编排
+（retrieve / ask / _generate_answer），对外接口 100% 不变。
+`_chunk_reference` / `_format_citations` 以导入别名方式 re-export，兼容旧测试。
+"""
+
 import time
 from typing import Any
 
@@ -13,31 +17,11 @@ from src.infra.pkulaw_mcp import PkulawMcpClient
 from src.infra.tokenizer import tokenize_for_bm25
 from src.repositories.rag_repo import RagRepo
 from src.schemas.rag import AskRequest, AskResponse, PkulawHit, RetrieveResponse, SourceChunk, TraceStep
-
-_ART_RE = re.compile(r"第[零〇一二三四五六七八九十百千0-9]+条")
-_URL_RE = re.compile(r"https?://[^\s，。；、）)）\"]+")
-_LAW_RE = re.compile(r"中华人民共和国[^，。；、\s]{0,40}")
-
-
-def _chunk_reference(chunk: SourceChunk) -> tuple[str, str]:
-    text = chunk.content or ""
-    law, art, url = _LAW_RE.search(text), _ART_RE.search(text), _URL_RE.search(text)
-    label = law.group(0) if law else ""
-    if art:
-        label = f"{label}　{art.group(0)}" if label else art.group(0)
-    return (label or chunk.file_name), (url.group(0) if url else "")
-
-
-def _format_citations(sources: list[SourceChunk], limit: int = 5) -> str:
-    parts: list[str] = []
-    for i, s in enumerate(sources[:limit], 1):
-        label, url = _chunk_reference(s)
-        snippet = (s.content or "").strip().replace("\n", " ")
-        head = f"[{i}] {label}\n    出处：{s.file_name} · 片段 #{s.chunk_index}"
-        if url:
-            head += f"\n    链接：{url}"
-        parts.append(f"{head}\n    原文：{snippet[:110]}")
-    return "\n\n".join(parts)
+from src.services.rag_fusion import (
+    chunk_reference as _chunk_reference,
+    format_citations as _format_citations,
+    fuse_rrf,
+)
 
 
 class RagService:
@@ -58,67 +42,10 @@ class RagService:
         law_weight: float,
         anchor_labels: list[str],
     ) -> list[SourceChunk]:
-        merged: dict[str, dict[str, Any]] = {}
-        for rank, row in enumerate(vec_rows, start=1):
-            cid = str(row["chunk_id"])
-            merged[cid] = {
-                **row, "score": 1.0 / (rrf_k + rank), "vector_score": row["score"],
-                "vector_rank": rank, "bm25_score": None, "bm25_rank": None,
-                "law_link_score": None, "linked_articles": [],
-            }
-        for rank, row in enumerate(bm25_rows, start=1):
-            cid = str(row["chunk_id"])
-            add = 1.0 / (rrf_k + rank)
-            if cid in merged:
-                merged[cid]["score"] += add
-                merged[cid]["bm25_score"], merged[cid]["bm25_rank"] = row["score"], rank
-            else:
-                merged[cid] = {
-                    **row, "score": add, "vector_score": None, "vector_rank": None,
-                    "bm25_score": row["score"], "bm25_rank": rank,
-                    "law_link_score": None, "linked_articles": [],
-                }
-        for rank, row in enumerate(law_case_rows, start=1):
-            cid = str(row["chunk_id"])
-            boost = round(law_weight / (rrf_k + rank), 5)
-            if cid in merged:
-                merged[cid]["score"] += boost
-                merged[cid]["law_link_score"] = boost
-                merged[cid]["linked_articles"] = anchor_labels
-            else:
-                merged[cid] = {
-                    **row, "score": boost, "vector_score": None, "vector_rank": None,
-                    "bm25_score": None, "bm25_rank": None,
-                    "law_link_score": boost, "linked_articles": anchor_labels,
-                }
-
-        all_ranked = sorted(merged.values(), key=lambda x: x["score"], reverse=True)
-        selected = all_ranked[:top_k]
-
-        # 独立法条保底：确保至少 1-2 条独立召回的法条原文进入最终 Top-K 供问答引用
-        if law_rows and top_k >= 2:
-            seen_ids = {str(x["chunk_id"]) for x in selected}
-            law_quota = 2 if top_k >= 5 else 1
-            existing_laws = sum(1 for x in selected if is_law_doc(x["file_name"], x["content"]))
-            for row in law_rows:
-                if existing_laws >= law_quota:
-                    break
-                cid = str(row["chunk_id"])
-                if cid in seen_ids:
-                    continue
-                law_item = {
-                    **row, "score": round(float(row["score"]), 5),
-                    "vector_score": row["score"], "vector_rank": None,
-                    "bm25_score": None, "bm25_rank": None,
-                    "law_link_score": None, "linked_articles": [],
-                }
-                selected = [law_item] + selected[: top_k - 1]
-                seen_ids.add(cid)
-                existing_laws += 1
-
-        for item in selected:
-            item["score"] = round(float(item["score"]), 5)
-        return [SourceChunk(**item) for item in selected]
+        """001A：委托至 rag_fusion.fuse_rrf 纯函数，保持旧内部调用可继续使用。"""
+        return fuse_rrf(
+            vec_rows, bm25_rows, law_rows, law_case_rows, rrf_k, top_k, law_weight, anchor_labels
+        )
 
     async def retrieve(self, payload: AskRequest) -> RetrieveResponse:
         t_start = time.perf_counter()
