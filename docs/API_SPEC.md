@@ -19,7 +19,7 @@
 
 | 方法 | 路径 | 权限 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/rag/documents` | 登录用户 | 列出知识库文档及入库进度、案例抽取摘要（`DocumentOut[]`） |
+| `GET` | `/api/v1/rag/documents` | 登录用户 | 列出知识库文档：无参返回 `DocumentOut[]`；传入 `page`（及可选 `page_size`/`keyword`/`doc_type=all\|law\|case`）返回分页结构 `PagedDocumentsOut` |
 | `GET` | `/api/v1/rag/documents/{doc_id}/chunks` | 登录用户 | 查看指定文档的分块切片列表（`ChunkItem[]`） |
 | `POST` | `/api/v1/rag/documents/upload` | 可写角色 | `multipart/form-data` 流式上传大文件，1MB 分块落盘 + SHA-256 去重 + 后台异步向量化 |
 | `DELETE` | `/api/v1/rag/documents/{doc_id}` | 可写角色 | 删除文档及其关联切片 |
@@ -71,7 +71,7 @@
 | 方法 | 路径 | 权限 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/rag/documents/{doc_id}/reextract` | 可写角色 | 针对指定文书重新调用 LLM 抽取诉求-事实-法条-判项链、胜败倾向与诉讼成本并写回 `rag_documents` |
-| `GET` | `/api/v1/rag/law-graph` | 登录用户 | 聚合已就绪案例的实体法条锚点、胜败倾向分布及裁判逻辑链（支持 `limit_laws` 1~50、`limit_cases` 1~100），返回 `LawGraphResponse`（`{laws, cases, edges}`） |
+| `GET` | `/api/v1/rag/law-graph` | 登录用户 | 聚合已就绪案例的实体法条锚点、完整法条正文（`full_text`/`source_file`/`source_chunk_index`）、胜败倾向分布及裁判逻辑链，返回 `LawGraphResponse` |
 
 ## 5. 评测集与批量回归门禁（`api/eval.py`）
 

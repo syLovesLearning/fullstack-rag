@@ -78,6 +78,9 @@ export interface RetrieveResponse {
   traces: TraceStep[]
   sources: SourceChunk[]
   pkulaw_sources: PkulawHit[]
+  rewritten_query?: string | null
+  refused?: boolean
+  mcp_fallback_triggered?: boolean
 }
 
 export interface AskResponse extends RetrieveResponse {
@@ -99,7 +102,13 @@ export interface EvalCase {
 
 export const fetchPkulawStatus = (token: string) =>
   apiRequest<{ configured: boolean; endpoint: string }>('/api/v1/rag/pkulaw/status', { token })
+export interface PagedDocuments { items: RagDocument[]; total: number; page: number; page_size: number }
 export const listDocuments = (token: string) => apiRequest<RagDocument[]>('/api/v1/rag/documents', { token })
+export const listDocumentsPaged = (token: string, page = 1, pageSize = 20, keyword = '', docType = 'all') =>
+  apiRequest<PagedDocuments>(
+    `/api/v1/rag/documents?page=${page}&page_size=${pageSize}&keyword=${encodeURIComponent(keyword)}&doc_type=${encodeURIComponent(docType)}`,
+    { token },
+  )
 export const listDocumentChunks = (token: string, docId: string, limit = 200) =>
   apiRequest<ChunkItem[]>(`/api/v1/rag/documents/${docId}/chunks?limit=${limit}`, { token })
 export const deleteDocument = (token: string, docId: string) =>

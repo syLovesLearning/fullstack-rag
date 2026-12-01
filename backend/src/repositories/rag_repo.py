@@ -130,3 +130,30 @@ class RagRepo(RagSearchMixin):
         async with self._pool.connection() as conn, conn.cursor() as cur:
             await cur.execute("DELETE FROM rag_documents WHERE id = %s;", (doc_id,))
             return cur.rowcount > 0
+
+    async def list_documents_paged(
+        self, page: int = 1, page_size: int = 20, keyword: str = "", doc_type: str = "all"
+    ) -> tuple[list[dict[str, Any]], int]:
+        """005：知识库服务端分页查询，支持文件名关键词与法规/案例类型过滤。"""
+        clauses: list[str] = []
+        params: list[Any] = []
+        kw = keyword.strip()
+        if kw:
+            clauses.append("file_name ILIKE %s")
+            params.append(f"%{kw}%")
+        law_cond = "(file_name LIKE 'L%%' OR file_name LIKE '中华人民共和国%%' OR file_name LIKE '最高人民法院%%' OR file_name LIKE '%%法%%' OR file_name LIKE '%%条例%%' OR file_name LIKE '%%解释%%' OR file_name LIKE '%%办法%%')"
+        if doc_type == "law":
+            clauses.append(f"NOT (file_name LIKE '(%%' OR file_name LIKE '（%%') AND {law_cond}")
+        elif doc_type == "case":
+            clauses.append(f"(file_name LIKE '(%%' OR file_name LIKE '（%%' OR NOT {law_cond})")
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        offset = (page - 1) * page_size
+        async with self._pool.connection() as conn, conn.cursor() as cur:
+            await cur.execute(f"SELECT COUNT(*)::int AS cnt FROM rag_documents {where};", params)
+            cnt_row = await cur.fetchone()
+            total = int(cnt_row["cnt"]) if cnt_row else 0
+            await cur.execute(
+                f"SELECT {_DOC_COLS} FROM rag_documents {where} ORDER BY created_at DESC LIMIT %s OFFSET %s;",
+                [*params, page_size, offset],
+            )
+            return [dict(r) for r in await cur.fetchall()], total

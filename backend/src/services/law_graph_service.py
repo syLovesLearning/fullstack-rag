@@ -1,4 +1,4 @@
-"""004 法条→案例关联图谱聚合服务（纯内存聚合，不依赖图数据库）。"""
+"""004/005 法条→案例关联图谱聚合服务（纯内存聚合 + 完整法条原文切片反查）。"""
 
 from typing import Any
 from uuid import UUID
@@ -43,9 +43,26 @@ class LawGraphService:
     def __init__(self, repo: Any) -> None:
         self._repo = repo
 
+    async def _lookup_law_text(
+        self, law_name: str, cn_art: str, num_art: str
+    ) -> tuple[str, str, int | None]:
+        finder = getattr(self._repo, "find_law_full_text", None)
+        if not callable(finder):
+            return "", "", None
+        try:
+            hit = await finder(law_name, cn_art, num_art)
+        except Exception:
+            return "", "", None
+        if not isinstance(hit, dict):
+            return "", "", None
+        content = str(hit.get("content") or "").strip()[:1200]
+        source_file = str(hit.get("file_name") or "")
+        chunk_idx = hit.get("chunk_index")
+        return content, source_file, int(chunk_idx) if isinstance(chunk_idx, int) else None
+
     async def build_graph(self, limit_laws: int = 12, limit_cases: int = 20) -> LawGraphResponse:
         docs = await self._repo.list_documents()
-        law_meta: dict[str, tuple[str, str, str]] = {}
+        law_meta: dict[str, tuple[str, str, str, str]] = {}
         law_doc_ids: dict[str, list[UUID]] = {}
         edge_citations: dict[tuple[str, UUID], list[str]] = {}
         case_payloads: dict[UUID, dict[str, Any]] = {}
@@ -73,14 +90,14 @@ class LawGraphService:
                 "claim_items": claim_items,
             }
 
-            for law_name, cn_art, _num_art in anchors:
+            for law_name, cn_art, num_art in anchors:
                 law_id = f"{law_name}:{cn_art}"
-                law_meta[law_id] = (law_name, cn_art, f"《{law_name}》{cn_art}")
+                label = f"《{law_name}》{cn_art}"
+                law_meta[law_id] = (law_name, cn_art, num_art, label)
                 doc_list = law_doc_ids.setdefault(law_id, [])
                 if doc_id not in doc_list:
                     doc_list.append(doc_id)
                 cits = edge_citations.setdefault((law_id, doc_id), [])
-                label = f"《{law_name}》{cn_art}"
                 if label not in cits:
                     cits.append(label)
 
@@ -100,15 +117,19 @@ class LawGraphService:
                 fp = case_payloads[did]["favor_party"]
                 setattr(stats, fp, getattr(stats, fp) + 1)
 
-            law_name, article, label = law_meta[lid]
+            law_name, cn_art, num_art, label = law_meta[lid]
+            full_text, source_file, source_chunk_idx = await self._lookup_law_text(law_name, cn_art, num_art)
             laws.append(
                 LawNode(
                     law_id=lid,
                     law_name=law_name,
-                    article=article,
+                    article=cn_art,
                     label=label,
                     case_count=len(all_dids),
                     favor_stats=stats,
+                    full_text=full_text,
+                    source_file=source_file,
+                    source_chunk_index=source_chunk_idx,
                 )
             )
             for did in all_dids[:limit_cases]:

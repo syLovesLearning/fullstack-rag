@@ -1,4 +1,4 @@
-"""004 法条→案例关联图谱与裁判逻辑下钻 Pydantic 模型。"""
+"""004/005 法条→案例关联图谱与完整法条正文 Pydantic 模型。"""
 
 from uuid import UUID
 
@@ -19,6 +19,9 @@ class LawNode(BaseModel):
     label: str
     case_count: int
     favor_stats: FavorStats = Field(default_factory=FavorStats)
+    full_text: str = ""
+    source_file: str = ""
+    source_chunk_index: int | None = None
 
 
 class CaseNode(BaseModel):

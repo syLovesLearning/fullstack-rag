@@ -15,6 +15,9 @@ export interface LawNode {
   label: string
   case_count: number
   favor_stats: FavorStats
+  full_text: string
+  source_file: string
+  source_chunk_index: number | null
 }
 
 export interface CaseNode {

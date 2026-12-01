@@ -8,16 +8,17 @@ const emit = defineEmits<{ (e: 'ask-law', prompt: string): void }>()
 const loading = ref(false)
 const errMsg = ref('')
 const keyword = ref('')
+const copiedLaw = ref(false)
 const favorFilter = ref<'all' | 'employee' | 'employer' | 'partial'>('all')
 const graph = ref<LawGraphResponse>({ laws: [], cases: [], edges: [] })
-const selectedLawId = ref<string>('')
-const selectedDocId = ref<string>('')
+const selectedLawId = ref('')
+const selectedDocId = ref('')
 
 const FAVOR_LABEL: Record<string, string> = { employee: '偏劳动者', employer: '偏单位', partial: '部分支持', unknown: '待判定' }
 
 const filteredLaws = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
-  return kw ? graph.value.laws.filter((l) => l.label.toLowerCase().includes(kw)) : graph.value.laws
+  return kw ? graph.value.laws.filter((l) => l.label.toLowerCase().includes(kw) || l.full_text.toLowerCase().includes(kw)) : graph.value.laws
 })
 const activeLaw = computed<LawNode | null>(() => filteredLaws.value.find((l) => l.law_id === selectedLawId.value) || filteredLaws.value[0] || null)
 const linkedCases = computed<CaseNode[]>(() => {
@@ -27,18 +28,26 @@ const linkedCases = computed<CaseNode[]>(() => {
 })
 const activeCase = computed<CaseNode | null>(() => linkedCases.value.find((c) => c.doc_id === selectedDocId.value) || linkedCases.value[0] || null)
 
-const svgHeight = computed(() => Math.max(240, linkedCases.value.length * 64 + 24))
+const svgHeight = computed(() => Math.max(220, linkedCases.value.length * 64 + 24))
 const curvePaths = computed(() => {
-  const h = svgHeight.value
-  const startY = h / 2
+  const startY = svgHeight.value / 2
   return linkedCases.value.map((c, idx) => {
     const endY = 38 + idx * 64
-    const active = activeCase.value?.doc_id === c.doc_id
-    return { docId: c.doc_id, active, favor: c.favor_party, d: `M 16 ${startY} C 75 ${startY}, 85 ${endY}, 144 ${endY}` }
+    return { docId: c.doc_id, active: activeCase.value?.doc_id === c.doc_id, favor: c.favor_party, d: `M 16 ${startY} C 75 ${startY}, 85 ${endY}, 144 ${endY}` }
   })
 })
 
 function pct(n: number, total: number): string { return total > 0 ? `${Math.round((n / total) * 100)}%` : '0%' }
+
+async function copyLawText() {
+  if (!activeLaw.value?.full_text) return
+  try {
+    await navigator.clipboard.writeText(`${activeLaw.value.label}
+${activeLaw.value.full_text}`)
+    copiedLaw.value = true
+    window.setTimeout(() => { copiedLaw.value = false }, 1500)
+  } catch { /* ignore */ }
+}
 
 function askWithLaw() {
   if (!activeLaw.value) return
@@ -64,7 +73,7 @@ onMounted(loadGraph)
   <div class="g-wrap">
     <div class="g-head">
       <div class="g-filters">
-        <input v-model="keyword" class="inp" placeholder="过滤法条名称 / 条号..." />
+        <input v-model="keyword" class="inp" placeholder="过滤法条名称 / 条号 / 原文..." />
         <button v-for="f in (['all', 'employee', 'employer', 'partial'] as const)" :key="f" class="pill" :class="{ active: favorFilter === f }" @click="favorFilter = f">
           {{ f === 'all' ? '全部倾向' : FAVOR_LABEL[f] }}
         </button>
@@ -86,7 +95,18 @@ onMounted(loadGraph)
         </div>
       </section>
       <section class="col mid">
-        <h4>2. 法条 → 案例关联 ({{ linkedCases.length }})</h4>
+        <h4>2. 法条原文 &amp; 案例关联 ({{ linkedCases.length }})</h4>
+        <div v-if="activeLaw" class="law-card">
+          <div class="row-top">
+            <strong>{{ activeLaw.label }}</strong>
+            <div class="row-ops">
+              <span v-if="activeLaw.source_file" class="src-tag">{{ activeLaw.source_file }}<template v-if="activeLaw.source_chunk_index != null"> #{{ activeLaw.source_chunk_index }}</template></span>
+              <button v-if="activeLaw.full_text" class="btn mini" @click="copyLawText">{{ copiedLaw ? '已复制' : '复制法条' }}</button>
+            </div>
+          </div>
+          <div v-if="activeLaw.full_text" class="law-body">{{ activeLaw.full_text }}</div>
+          <div v-else class="law-empty">本地知识库暂未入库《{{ activeLaw.law_name }}》全文，当前仅展示案例引用锚点。</div>
+        </div>
         <div v-if="activeLaw" class="svg-stage">
           <div class="anchor-box">{{ activeLaw.label }}</div>
           <svg class="wires" :viewBox="`0 0 160 ${svgHeight}`" :style="{ height: svgHeight + 'px' }">
@@ -105,19 +125,17 @@ onMounted(loadGraph)
           <h4>3. 裁判逻辑下钻</h4>
           <button v-if="activeLaw" class="btn btn-primary mini" @click="askWithLaw">带此法条去问答</button>
         </div>
-        <template v-if="activeCase">
-          <div class="detail-box">
-            <div class="row-top"><strong>{{ activeCase.file_name }}</strong><span class="badge" :class="'f-' + activeCase.favor_party">{{ FAVOR_LABEL[activeCase.favor_party] }}</span></div>
-            <p class="reason">{{ activeCase.favor_reason || '暂无胜败依据摘要' }}</p>
-            <div v-for="(it, idx) in activeCase.claim_items" :key="idx" class="chain-item">
-              <div><b>诉求：</b>{{ it.claim }}</div>
-              <div v-if="it.key_fact"><b>事实：</b>{{ it.key_fact }}</div>
-              <div v-if="it.citation"><b>法条：</b>{{ it.citation }}</div>
-              <div v-if="it.outcome"><b>判项：</b>{{ it.outcome }}</div>
-            </div>
-            <div v-if="!activeCase.claim_items.length && activeCase.outcomes.length" class="chain-item"><b>判项：</b>{{ activeCase.outcomes.join('；') }}</div>
+        <div v-if="activeCase" class="detail-box">
+          <div class="row-top"><strong>{{ activeCase.file_name }}</strong><span class="badge" :class="'f-' + activeCase.favor_party">{{ FAVOR_LABEL[activeCase.favor_party] }}</span></div>
+          <p class="reason">{{ activeCase.favor_reason || '暂无胜败依据摘要' }}</p>
+          <div v-for="(it, idx) in activeCase.claim_items" :key="idx" class="chain-item">
+            <div><b>诉求：</b>{{ it.claim }}</div>
+            <div v-if="it.key_fact"><b>事实：</b>{{ it.key_fact }}</div>
+            <div v-if="it.citation"><b>法条：</b>{{ it.citation }}</div>
+            <div v-if="it.outcome"><b>判项：</b>{{ it.outcome }}</div>
           </div>
-        </template>
+          <div v-if="!activeCase.claim_items.length && activeCase.outcomes.length" class="chain-item"><b>判项：</b>{{ activeCase.outcomes.join('；') }}</div>
+        </div>
       </section>
     </div>
   </div>
@@ -125,13 +143,15 @@ onMounted(loadGraph)
 
 <style scoped>
 .g-wrap, .col, .case-col, .detail-box { display: flex; flex-direction: column; gap: 8px; }
-.g-head, .g-filters, .row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.g-filters { justify-content: flex-start; } .inp { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; width: 200px; }
+.g-head, .g-filters, .row-top, .row-ops { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.g-filters, .row-ops { justify-content: flex-start; } .inp { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; width: 210px; }
 .pill { border: 1px solid var(--border); background: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; }
 .pill.active { background: var(--primary-soft); color: var(--primary); border-color: #93c5fd; font-weight: 600; }
-.g-grid { display: grid; grid-template-columns: 240px 1fr 310px; gap: 12px; align-items: start; }
-.col { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-.col h4 { margin: 0; font-size: 13px; color: var(--text); }
+.g-grid { display: grid; grid-template-columns: 230px 1fr 300px; gap: 12px; align-items: start; }
+.col { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; } .col h4 { margin: 0; font-size: 13px; }
+.law-card { background: #fff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+.law-body { font-size: 12px; line-height: 1.6; color: var(--text); white-space: pre-wrap; max-height: 150px; overflow-y: auto; background: #f8fafc; padding: 8px; border-radius: 6px; }
+.law-empty, .src-tag { font-size: 11px; color: var(--muted); }
 .node-card, .case-node, .chain-item { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; cursor: pointer; font-size: 12px; }
 .node-card.active, .case-node.active { border-color: var(--primary); background: var(--primary-soft); }
 .bar-track { height: 6px; background: #e5e7eb; border-radius: 4px; overflow: hidden; display: flex; margin-top: 6px; }
@@ -145,7 +165,7 @@ onMounted(loadGraph)
 .c-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
 .f-employee { background: var(--ok-soft); color: var(--ok); } .f-employer { background: var(--err-soft); color: var(--err); }
 .f-partial { background: var(--warn-soft); color: var(--warn); } .f-unknown { background: #f3f4f6; color: var(--muted); }
-.reason { margin: 0; font-size: 12px; color: var(--muted); } .btn.mini { padding: 4px 8px; font-size: 12px; }
+.reason { margin: 0; font-size: 12px; color: var(--muted); } .btn.mini { padding: 3px 8px; font-size: 11px; }
 .err { margin: 0; color: var(--err); font-size: 12px; } .empty { text-align: center; color: var(--muted); padding: 24px; font-size: 13px; }
 @media (max-width: 1100px) { .g-grid { grid-template-columns: 1fr; } .svg-stage { grid-template-columns: 1fr; } .wires { display: none; } }
 </style>

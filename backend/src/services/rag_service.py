@@ -181,5 +181,5 @@ class RagService:
         if res.mcp_fallback_triggered and res.pkulaw_sources:
             answer = "本地知识库相关性低于阈值，已自动触发北大法宝 MCP 补查。\n" + answer
         gen_ms = int((time.perf_counter() - t0) * 1000)
-        res.traces.append(TraceStep(step="6_llm_generate", title=f"大模型归纳生成 ({settings.llm_model})", elapsed_ms=gen_ms, detail={"model": settings.llm_model}))
+        res.traces.append(TraceStep(step="6_llm_generate", title=f"大模型归纳生成 ({settings.llm_model})", elapsed_ms=gen_ms, detail={"model": settings.llm_model, "context_chunks": len(res.sources), "answer_chars": len(answer)}))
         return AskResponse(answer=answer, **{**res.model_dump(), "elapsed_ms": res.elapsed_ms + gen_ms})

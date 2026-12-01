@@ -162,3 +162,9 @@ class McpRawPostRequest(BaseModel):
     session_id: str | None = None
     ingest_to_rag: bool = Field(default=False)
     doc_title: str = "pkulaw_cases"
+
+class PagedDocumentsOut(BaseModel):
+    items: list[DocumentOut] = Field(default_factory=list)
+    total: int
+    page: int
+    page_size: int

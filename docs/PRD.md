@@ -130,6 +130,15 @@ flowchart LR
   - `build.py` + `deploy/`（Nginx + systemd + `server_deploy.sh`）+ `getLogs.py`：一键构建 `/rag/` 生产包、部署与远程拉日志；
   - `pack_zip.py` / `sync_zip.py`：版本快照打包与安全增量同步。
 
+
+### FR-08：法条→案例关联图谱、完整法条正文与前端性能/Trace 历史升级（004 / 005）
+
+- **对应模块**：`backend/src/services/law_graph_service.py`、`backend/src/repositories/rag_search_repo.py`、`frontend/src/components/LawCaseGraphView.vue`、`KnowledgeBaseView.vue`、`TracePanel.vue`、`composables/useChatHistory.ts`。
+- **现状能力**：
+  - 提供纯原生 SVG + Vue 3 三栏联动「法条→案例关联图谱」，自动屏蔽程序法噪声、统计胜败倾向分布，并反查知识库已入库法条切片展示完整法条正文与来源出处。
+  - 前端子视图采用 `defineAsyncComponent` 懒加载，本地知识库收拢为独立分页菜单（支持服务端分页、关键词与类型过滤），案例台账接入分页与关键词过滤。
+  - 升级全链路 Trace 诊断面板（总耗时占比条、改写/拒答/降级摘要、一键复制 JSON），并支持多轮会话与 Trace 历史持久化回放及自动携带上下文触发多轮指代改写。
+
 ---
 
 ## 5. V0 质量基线与已知技术债

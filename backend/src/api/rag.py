@@ -14,7 +14,7 @@ from src.infra.pkulaw_mcp import PkulawMcpClient
 from src.repositories.rag_repo import RagRepo
 from src.schemas.auth import AuthContext
 from src.schemas.rag import (
-    AskRequest, AskResponse, ChunkItem, DocumentOut, McpFetchRequest, McpFetchResponse, McpRawPostRequest, RetrieveResponse,
+    AskRequest, AskResponse, ChunkItem, DocumentOut, McpFetchRequest, McpFetchResponse, McpRawPostRequest, PagedDocumentsOut, RetrieveResponse,
 )
 from src.services.ingest_service import IngestService
 from src.services.rag_service import RagService
@@ -101,12 +101,19 @@ async def mcp_fetch_data(
     return McpFetchResponse(**{**res, "ingested_doc_id": ingested_id})
 
 
-@router.get("/documents", response_model=list[DocumentOut])
+@router.get("/documents", response_model=list[DocumentOut] | PagedDocumentsOut)
 async def list_documents(
+    page: int | None = Query(default=None, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    keyword: str = Query(default=""),
+    doc_type: str = Query(default="all"),
     _auth: AuthContext = Depends(get_current_auth),
     repo: RagRepo = Depends(get_rag_repo),
-) -> list[DocumentOut]:
-    return [DocumentOut(**r) for r in await repo.list_documents()]
+) -> list[DocumentOut] | PagedDocumentsOut:
+    if page is None:
+        return [DocumentOut(**r) for r in await repo.list_documents()]
+    rows, total = await repo.list_documents_paged(page=page, page_size=page_size, keyword=keyword, doc_type=doc_type)
+    return PagedDocumentsOut(items=[DocumentOut(**r) for r in rows], total=total, page=page, page_size=page_size)
 
 
 @router.get("/documents/{doc_id}/chunks", response_model=list[ChunkItem])
@@ -146,11 +153,9 @@ async def upload_document(
     except Exception:
         temp_path.unlink(missing_ok=True)
         raise
-
     if total_size == 0:
         temp_path.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail="上传文件为空")
-
     file_hash = hasher.hexdigest()
     existing = await repo.get_by_hash(file_hash)
     if existing and existing["status"] in ("READY", "PROCESSING"):
