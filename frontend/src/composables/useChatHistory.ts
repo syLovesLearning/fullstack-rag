@@ -16,6 +16,8 @@ export interface ChatRecord {
   traces: TraceStep[]
   sources: SourceChunk[]
   pkulawSources: PkulawHit[]
+  streaming?: boolean
+  statusText?: string
 }
 
 export interface ChatThread {
@@ -90,7 +92,14 @@ export function useChatHistory() {
     if (untitled && rec.question) t.title = rec.question.slice(0, 24)
     t.updatedAt = rec.createdAt
     persist()
-    return rec
+    return t.messages[0]
+  }
+
+  function patchRecord(id: string, updater: (m: ChatRecord) => void, save = false) {
+    const target = activeThread.value?.messages.find((m) => m.id === id)
+    if (!target) return
+    updater(target)
+    if (save) persist()
   }
 
   function createThread(): ChatThread {
@@ -135,7 +144,7 @@ export function useChatHistory() {
   }
 
   return {
-    threads, activeThreadId, activeThread, addRecord,
+    threads, activeThreadId, activeThread, addRecord, patchRecord,
     buildHistoryPayload, createThread, switchThread, deleteThread, clearThreads,
   }
 }

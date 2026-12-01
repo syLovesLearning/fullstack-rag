@@ -48,7 +48,7 @@ const sources = ref<SourceChunk[]>([])
 const pkulawSources = ref<PkulawHit[]>([])
 const highlightedIdx = ref<number | null>(null)
 
-const { threads, activeThreadId, activeThread, addRecord, buildHistoryPayload, createThread, switchThread, deleteThread, clearThreads } = useChatHistory()
+const { threads, activeThreadId, activeThread, addRecord, patchRecord, buildHistoryPayload, createThread, switchThread, deleteThread, clearThreads } = useChatHistory()
 
 async function refreshDocs() {
   try { docs.value = await listDocuments(props.token); docsLoaded.value = true } catch { /* ignore */ }
@@ -61,7 +61,12 @@ function citeSource(idx: number) { highlightedIdx.value = idx }
 async function runQuery(mode: 'retrieve' | 'ask') {
   const q = question.value.trim()
   if (!q || running.value) return
-  running.value = true; errMsg.value = ''
+  running.value = true; errMsg.value = ''; question.value = ''
+  const rec = addRecord({
+    mode, question: q, answer: '', metaInfo: '请求已发出…', elapsedMs: 0,
+    rewrittenQuery: null, refused: false, mcpFallback: false, traces: [], sources: [], pkulawSources: [],
+    streaming: true, statusText: mode === 'ask' ? '正在检索本地法条与案例，即将开始流式回答…' : '正在执行多路召回与 Trace 分析…',
+  })
   try {
     const payload = {
       question: q, top_k: topK.value, search_mode: searchMode.value,
@@ -73,35 +78,40 @@ async function runQuery(mode: 'retrieve' | 'ask') {
     }
     if (mode === 'retrieve') {
       const res: RetrieveResponse = await retrieveChunks(props.token, payload)
-      addRecord({
-        mode, question: q, answer: '', metaInfo: `模式: ${res.search_mode} · Provider: ${res.provider} · 总耗时 ${res.elapsed_ms} ms`,
-        elapsedMs: res.elapsed_ms, rewrittenQuery: res.rewritten_query ?? null,
-        refused: Boolean(res.refused), mcpFallback: Boolean(res.mcp_fallback_triggered),
-        traces: res.traces, sources: res.sources, pkulawSources: res.pkulaw_sources || [],
-      })
+      patchRecord(rec.id, (m) => {
+        m.metaInfo = `模式: ${res.search_mode} · Provider: ${res.provider} · 总耗时 ${res.elapsed_ms} ms`
+        m.elapsedMs = res.elapsed_ms; m.rewrittenQuery = res.rewritten_query ?? null
+        m.refused = Boolean(res.refused); m.mcpFallback = Boolean(res.mcp_fallback_triggered)
+        m.traces = res.traces; m.sources = res.sources; m.pkulawSources = res.pkulaw_sources || []
+        m.streaming = false; m.statusText = ''
+      }, true)
       sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; lastCaseSlots.value = res.case_slots || {}; highlightedIdx.value = null
     } else {
-      let rec: ReturnType<typeof addRecord> | null = null
       await streamAskQuestion(props.token, payload, {
         onRetrieval: (res) => {
-          rec = addRecord({
-            mode, question: q, answer: '', metaInfo: `模式: ${res.search_mode} · Provider: ${res.provider}`,
-            elapsedMs: res.elapsed_ms, rewrittenQuery: res.rewritten_query ?? null,
-            refused: Boolean(res.refused), mcpFallback: Boolean(res.mcp_fallback_triggered),
-            traces: res.traces, sources: res.sources, pkulawSources: res.pkulaw_sources || [],
-          })
+          patchRecord(rec.id, (m) => {
+            m.metaInfo = `模式: ${res.search_mode} · Provider: ${res.provider}`
+            m.elapsedMs = res.elapsed_ms; m.rewrittenQuery = res.rewritten_query ?? null
+            m.refused = Boolean(res.refused); m.mcpFallback = Boolean(res.mcp_fallback_triggered)
+            m.traces = res.traces; m.sources = res.sources; m.pkulawSources = res.pkulaw_sources || []
+            m.statusText = `已命中 ${res.sources.length} 条参考片段（检索耗时 ${res.elapsed_ms}ms），正在等待模型首字响应…`
+          }, true)
           sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; lastCaseSlots.value = res.case_slots || {}; highlightedIdx.value = null
         },
-        onDelta: (chunk) => { if (rec) rec.answer += chunk },
+        onDelta: (chunk) => { patchRecord(rec.id, (m) => { m.answer += chunk; m.statusText = '正在流式生成…' }) },
         onDone: ({ elapsed_ms, trace }) => {
-          if (!rec) return
-          rec.elapsedMs = elapsed_ms
-          if (trace) rec.traces = [...rec.traces, trace]
+          patchRecord(rec.id, (m) => {
+            m.streaming = false; m.statusText = ''; m.elapsedMs = elapsed_ms
+            if (trace) m.traces = [...m.traces, trace]
+          }, true)
         },
       })
     }
-  } catch (e) { errMsg.value = e instanceof Error ? e.message : '请求失败' }
-  finally { running.value = false }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '请求失败'
+    errMsg.value = msg
+    patchRecord(rec.id, (m) => { m.streaming = false; m.statusText = ''; if (!m.answer) m.answer = `请求失败：${msg}` }, true)
+  } finally { running.value = false }
 }
 
 watch(activeNav, (nav) => {

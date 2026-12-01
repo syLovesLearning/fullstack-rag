@@ -32,8 +32,13 @@ function onCiteClick(e: Event) {
         <span class="meta">{{ msg.mode === 'ask' ? '问答' : '召回' }} · {{ msg.elapsedMs }}ms · {{ msg.createdAt }}</span>
       </div>
       <div class="bubble assistant">
-        <span class="role">助手</span>
-        <div class="rich" v-html="renderRichText(msg.answer)" @click="onCiteClick"></div>
+        <span class="role">助手 <em v-if="msg.streaming && msg.answer" class="live-tag">流式生成中…</em></span>
+        <div v-if="msg.streaming && !msg.answer" class="stream-wait">
+          <span class="spinner"></span>
+          <span>{{ msg.statusText || '正在检索知识库并准备回答...' }}</span>
+        </div>
+        <div v-if="msg.answer" class="rich" v-html="renderRichText(msg.answer)" @click="onCiteClick"></div>
+        <div v-if="msg.statusText && msg.answer && msg.streaming" class="stream-sub">{{ msg.statusText }}</div>
         <TracePanel
           v-if="expandedTrace[msg.id]"
           :traces="msg.traces"
@@ -67,4 +72,9 @@ function onCiteClick(e: Event) {
 :deep(.md-ol) { margin-left: 18px; list-style: decimal; }
 .trace-toggle { border: 1px dashed var(--border); background: transparent; color: var(--muted); border-radius: 6px; font-size: 11px; padding: 3px 8px; cursor: pointer; align-self: flex-start; margin-top: 8px; }
 .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 12px; border: 1px dashed var(--border); border-radius: 8px; }
+.stream-wait { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--primary); padding: 4px 0; }
+.spinner { width: 14px; height: 14px; border: 2px solid #bfdbfe; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
+.live-tag { font-style: normal; font-weight: 500; font-size: 10px; background: #dbeafe; color: var(--primary); padding: 1px 6px; border-radius: 999px; margin-left: 6px; }
+.stream-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>
