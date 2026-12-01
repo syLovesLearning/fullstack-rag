@@ -7,12 +7,14 @@ from uuid import UUID
 import httpx
 
 from src.config import settings
+from src.infra.law_linker import extract_substantive_articles
 from src.repositories.eval_repo import EvalRepo
 from src.repositories.rag_repo import RagRepo
-from src.schemas.rag import AskRequest, EvalCaseOut
+from src.schemas.rag import AskRequest, EvalCaseOut, SourceChunk
 from src.services.rag_service import RagService
 
 _KEY_RE = re.compile(r"第\d+条|[A-Za-z0-9_-]{3,}|[\u4e00-\u9fff]{3,8}")
+_CITE_RE = re.compile(r"\[(\d{1,3})\]")
 
 
 class EvalService:
@@ -91,7 +93,10 @@ class EvalService:
         updated: list[EvalCaseOut] = []
 
         for c in cases:
-            res = await self._rag.retrieve(AskRequest(question=c["question"], top_k=top_k, search_mode=search_mode))
+            res = await self._rag.retrieve(AskRequest(
+                question=c["question"], top_k=top_k, search_mode=search_mode,
+                history=c.get("context_history") or [],
+            ))
             kw = (c.get("expected_keyword") or "").strip().lower()
             hit_rank: int | None = None
             hit_score: float | None = None
@@ -117,3 +122,27 @@ class EvalService:
         total = len(updated)
         hit_rate = round(hit_count / total, 4) if total else 0.0
         return {"total": total, "hits": hit_count, "hit_rate": hit_rate, "search_mode": search_mode, "cases": updated}
+
+    @staticmethod
+    def check_faithfulness(answer: str, sources: list[SourceChunk]) -> dict:
+        """008：校验回答中的 [n] 引用角标是否越界、实体法条是否均存在于命中片段。"""
+        max_idx = len(sources)
+        oob_citations = sorted({int(m) for m in _CITE_RE.findall(answer or "") if int(m) < 1 or int(m) > max_idx})
+        src_texts: list[str] = []
+        for s in sources:
+            body = s.context_text or s.content
+            src_texts.append(body)
+            stem = re.sub(r"^(?:L\d+_)|(\.\w+)$", "", s.file_name)
+            for art in re.findall(r"第[零一二三四五六七八九十百\d]+条", body):
+                src_texts.append(f"《{stem}》{art}")
+        src_articles = {(law, num) for law, _, num in extract_substantive_articles(src_texts, limit=80)}
+        hallucinated = [
+            f"《{law}》{cn}"
+            for law, cn, num in extract_substantive_articles([answer or ""], limit=20)
+            if (law, num) not in src_articles
+        ]
+        return {
+            "faithfulness_ok": not oob_citations and not hallucinated,
+            "oob_citations": oob_citations,
+            "hallucinated_articles": hallucinated,
+        }

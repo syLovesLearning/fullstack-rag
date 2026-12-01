@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import StreamingResponse
 
 from src.api.deps import (
     get_current_auth, get_ingest_service, get_pkulaw_client, get_rag_repo, get_rag_service, require_writable,
@@ -18,6 +19,7 @@ from src.schemas.rag import (
 )
 from src.services.ingest_service import IngestService
 from src.services.rag_service import RagService
+from src.services.rag_stream_service import stream_ask
 
 router = APIRouter(prefix="/api/v1/rag", tags=["rag"])
 
@@ -118,14 +120,10 @@ async def list_documents(
 
 @router.get("/documents/{doc_id}/chunks", response_model=list[ChunkItem])
 async def list_document_chunks(
-    doc_id: UUID,
-    limit: int = Query(default=100, ge=1, le=500),
-    offset: int = Query(default=0, ge=0),
-    _auth: AuthContext = Depends(get_current_auth),
-    repo: RagRepo = Depends(get_rag_repo),
+    doc_id: UUID, limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0),
+    _auth: AuthContext = Depends(get_current_auth), repo: RagRepo = Depends(get_rag_repo),
 ) -> list[ChunkItem]:
-    rows = await repo.list_chunks(doc_id, limit=limit, offset=offset)
-    return [ChunkItem(**r) for r in rows]
+    return [ChunkItem(**r) for r in await repo.list_chunks(doc_id, limit=limit, offset=offset)]
 
 
 @router.post("/documents/upload", response_model=DocumentOut)
@@ -172,9 +170,7 @@ async def upload_document(
 
 @router.delete("/documents/{doc_id}")
 async def delete_document(
-    doc_id: UUID,
-    _auth: AuthContext = Depends(require_writable),
-    repo: RagRepo = Depends(get_rag_repo),
+    doc_id: UUID, _auth: AuthContext = Depends(require_writable), repo: RagRepo = Depends(get_rag_repo),
 ) -> dict[str, bool]:
     if not await repo.delete_document(doc_id):
         raise HTTPException(status_code=404, detail="文档不存在")
@@ -183,17 +179,20 @@ async def delete_document(
 
 @router.post("/retrieve", response_model=RetrieveResponse)
 async def retrieve_chunks(
-    payload: AskRequest,
-    _auth: AuthContext = Depends(get_current_auth),
-    rag_service: RagService = Depends(get_rag_service),
+    payload: AskRequest, _auth: AuthContext = Depends(get_current_auth), rag_service: RagService = Depends(get_rag_service),
 ) -> RetrieveResponse:
     return await rag_service.retrieve(payload)
 
 
 @router.post("/ask", response_model=AskResponse)
 async def ask_question(
-    payload: AskRequest,
-    _auth: AuthContext = Depends(get_current_auth),
-    rag_service: RagService = Depends(get_rag_service),
+    payload: AskRequest, _auth: AuthContext = Depends(get_current_auth), rag_service: RagService = Depends(get_rag_service),
 ) -> AskResponse:
     return await rag_service.ask(payload)
+
+
+@router.post("/ask/stream")
+async def ask_question_stream(
+    payload: AskRequest, _auth: AuthContext = Depends(get_current_auth), rag_service: RagService = Depends(get_rag_service),
+) -> StreamingResponse:
+    return StreamingResponse(stream_ask(rag_service, payload), media_type="text/event-stream")

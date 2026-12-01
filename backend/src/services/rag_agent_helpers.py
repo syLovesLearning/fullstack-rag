@@ -13,6 +13,7 @@ import httpx
 
 from src.config import settings
 from src.schemas.rag import PkulawHit, SourceChunk, TraceStep
+from src.services.rag_context_builder import format_case_slots_prefix
 from src.services.rag_fusion import chunk_reference
 
 # 指代词集合（契约第 2.2 节逐字列举）
@@ -105,12 +106,10 @@ async def generate_answer(
     question: str,
     sources: list[SourceChunk],
     pkulaw_sources: list[PkulawHit] | None = None,
+    case_slots: dict[str, str] | None = None,
 ) -> str:
-    """002：自 rag_service 下沉的回答模型调用（严格依据片段，标注出处，禁止编造）。
-
-    Review 修订：MCP 自动兜底命中的法条（pkulaw_sources）一并拼入参考片段，以 [MCPn] 标明出处。
-    """
-    parts = [f"[{i + 1}] {chunk_reference(s)[0]}（{s.file_name} 片段#{s.chunk_index}）\n{s.content}" for i, s in enumerate(sources)]
+    """002/007：回答模型调用（优先使用扩窗 context_text，注入已确认案情槽位，严禁编造）。"""
+    parts = [f"[{i + 1}] {chunk_reference(s)[0]}（{s.file_name} 片段#{s.chunk_index}）\n{s.context_text or s.content}" for i, s in enumerate(sources)]
     for i, h in enumerate(pkulaw_sources or [], 1):
         meta = f"（{h.meta}）" if h.meta else ""
         parts.append(f"[MCP{i}] {h.title}{meta}（北大法宝 MCP 补查）\n{h.content}")
@@ -122,12 +121,13 @@ async def generate_answer(
         "3. 相似裁判案例参考（提炼命中案例的关键事实与法院最终判法）\n"
         "4. 实务注意点（举证要点或常见风险）"
     )
+    slots_prefix = format_case_slots_prefix(case_slots or {})
     resp = await http_client.post(
         f"{settings.llm_base_url.rstrip('/')}/chat/completions",
         headers={"Authorization": f"Bearer {settings.llm_api_key}"},
         json={"model": settings.llm_model, "temperature": 0.2, "messages": [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": "参考片段：\n\n" + "\n\n---\n\n".join(parts) + f"\n\n用户问题：{question}"},
+            {"role": "user", "content": f"{slots_prefix}参考片段：\n\n" + "\n\n---\n\n".join(parts) + f"\n\n用户问题：{question}"},
         ]},
         timeout=120.0,
     )

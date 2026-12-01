@@ -131,6 +131,7 @@ class EvalCaseCreate(BaseModel):
     source_doc_id: UUID | None = None
     source_chunk_idx: int | None = None
     category: str = "manual"
+    context_history: list[dict[str, str]] = Field(default_factory=list)
 
 
 class EvalCaseUpdate(BaseModel):

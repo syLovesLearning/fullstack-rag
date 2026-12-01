@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import {
-  askQuestion, fetchPkulawStatus, listDocuments, retrieveChunks,
-  type AskResponse, type PkulawHit, type RagDocument, type RetrieveResponse, type SourceChunk,
+  fetchPkulawStatus, listDocuments, retrieveChunks,
+  type PkulawHit, type RagDocument, type RetrieveResponse, type SourceChunk,
 } from '../api/ragClient'
+import { streamAskQuestion } from '../api/ragStreamClient'
 import ChatThreadPanel from '../components/ChatThreadPanel.vue'
 import RetrievalComparePanel from '../components/RetrievalComparePanel.vue'
 import { useChatHistory } from '../composables/useChatHistory'
@@ -65,17 +66,35 @@ async function runQuery(mode: 'retrieve' | 'ask') {
       enable_pkulaw: enablePkulaw.value, pkulaw_token: pkulawToken.value.trim() || undefined,
       history: buildHistoryPayload(),
     }
-    const res: RetrieveResponse | AskResponse = mode === 'retrieve' ? await retrieveChunks(props.token, payload) : await askQuestion(props.token, payload)
-    const ans = mode === 'ask' ? (res as AskResponse).answer : ''
-    addRecord({
-      mode, question: q, answer: ans, metaInfo: `模式: ${res.search_mode} · Provider: ${res.provider} · 总耗时 ${res.elapsed_ms} ms`,
-      elapsedMs: res.elapsed_ms, rewrittenQuery: res.rewritten_query ?? null,
-      refused: Boolean(res.refused), mcpFallback: Boolean(res.mcp_fallback_triggered),
-      traces: res.traces, sources: res.sources, pkulawSources: res.pkulaw_sources || [],
-    })
-    sources.value = res.sources
-    pkulawSources.value = res.pkulaw_sources || []
-    highlightedIdx.value = null
+    if (mode === 'retrieve') {
+      const res: RetrieveResponse = await retrieveChunks(props.token, payload)
+      addRecord({
+        mode, question: q, answer: '', metaInfo: `模式: ${res.search_mode} · Provider: ${res.provider} · 总耗时 ${res.elapsed_ms} ms`,
+        elapsedMs: res.elapsed_ms, rewrittenQuery: res.rewritten_query ?? null,
+        refused: Boolean(res.refused), mcpFallback: Boolean(res.mcp_fallback_triggered),
+        traces: res.traces, sources: res.sources, pkulawSources: res.pkulaw_sources || [],
+      })
+      sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; highlightedIdx.value = null
+    } else {
+      let rec: ReturnType<typeof addRecord> | null = null
+      await streamAskQuestion(props.token, payload, {
+        onRetrieval: (res) => {
+          rec = addRecord({
+            mode, question: q, answer: '', metaInfo: `模式: ${res.search_mode} · Provider: ${res.provider}`,
+            elapsedMs: res.elapsed_ms, rewrittenQuery: res.rewritten_query ?? null,
+            refused: Boolean(res.refused), mcpFallback: Boolean(res.mcp_fallback_triggered),
+            traces: res.traces, sources: res.sources, pkulawSources: res.pkulaw_sources || [],
+          })
+          sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; highlightedIdx.value = null
+        },
+        onDelta: (chunk) => { if (rec) rec.answer += chunk },
+        onDone: ({ elapsed_ms, trace }) => {
+          if (!rec) return
+          rec.elapsedMs = elapsed_ms
+          if (trace) rec.traces = [...rec.traces, trace]
+        },
+      })
+    }
   } catch (e) { errMsg.value = e instanceof Error ? e.message : '请求失败' }
   finally { running.value = false }
 }
@@ -175,9 +194,7 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
 .chk { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 .ask-box textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; }
 .mini-btn, .clear-btn { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 6px; font-size: 11px; padding: 2px 8px; cursor: pointer; }
-.clear-btn { color: var(--muted); margin-top: 4px; }
-.cite-src { border-top: 1px dashed var(--border); padding-top: 10px; }
+.clear-btn { color: var(--muted); margin-top: 4px; } .cite-src { border-top: 1px dashed var(--border); padding-top: 10px; }
 .src-head { justify-content: flex-start; margin-bottom: 8px; } .src-head strong { font-size: 13px; }
-.err { margin: 0; color: var(--err); font-size: 12px; }
-@media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
+.err { margin: 0; color: var(--err); font-size: 12px; } @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
 </style>

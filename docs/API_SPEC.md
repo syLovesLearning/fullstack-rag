@@ -25,6 +25,7 @@
 | `DELETE` | `/api/v1/rag/documents/{doc_id}` | 可写角色 | 删除文档及其关联切片 |
 | `POST` | `/api/v1/rag/retrieve` | 登录用户 | 仅执行召回测试（支持 `hybrid`/`vector`/`bm25`、`top_k`、`law_boost_weight`、`doc_ids`），返回 `RetrieveResponse`（含 `sources` 与 `traces`） |
 | `POST` | `/api/v1/rag/ask` | 登录用户 | 执行四路检索 + 可选北大法宝对照 + 溯源问答，返回 `AskResponse` |
+| `POST` | `/api/v1/rag/ask/stream` | 登录用户 | SSE 流式问答（`text/event-stream`）：依次推送 `event: retrieval` → `event: delta` → `event: done`（异常时 `event: error`） |
 
 ### 2.1 Agentic RAG 字段（backlog 002，全部向后兼容）
 
@@ -57,6 +58,11 @@
 **Rerank Trace**：响应 `traces` 在 `4_fusion` 之后新增 `step="4.5_rerank"`，`detail` 含 `provider`（`http`/`local`）、`degraded`、`elapsed_ms`、`candidate_count`、`final_count`。配置 `RERANK_BASE_URL` 时调用兼容 `POST {base}/rerank`（`{model, query, documents, top_n}` → `results:[{index, relevance_score}]`）的服务；未配置或接口 500/超时时安全降级为本地「查询词面覆盖率 + 实体法条锚点」重排，`degraded=true` 且不向客户端抛 500。
 
 **内部加固（接口无变化）**：中文 BM25 入库 `tsv` 与查询 `tsquery` 统一经 `encode_bm25_tokens` 编码为纯 ASCII 词元，使 PostgreSQL `simple` 配置在 macOS / Windows / Linux 任意 libc locale 下命中一致（修复 macOS PG17 把汉字归类为 blank 致中文 0 命中）。存量切片用 `python backend/scripts/rebuild_bm25_tsv.py` 幂等回填。
+
+### 2.3 相邻切片扩窗与多轮案情槽位（backlog 007）
+
+- **请求新增字段（`AskRequest`）**：`enable_context_window: bool = False`（开启后批量查询命中切片的前后相邻块，取前块末尾 220 字 + 当前块 + 后块开头 220 字写入 `SourceChunk.context_text`，不改写原 `content`）。
+- **响应新增字段**：`SourceChunk.context_text: string | null`；`RetrieveResponse.case_slots: dict[string, string]`（自动从 `history` 与 `question` 累积提取 `tenure`、`salary`、`termination_reason`、`evidence`，并在 `/ask` 注入 `[已确认案情背景]` Prompt 前缀）；`traces` 新增 `step="4.2_context_window"`。
 
 ## 3. 北大法宝 MCP 接入（`api/rag.py`）
 

@@ -1,6 +1,6 @@
 # 007-rag-adjacency-window-and-case-slots
 
-- **状态**：Draft（待 `006` 合入 `master` 并由 Gemini 改为 `Approved` 后施工）
+- **状态**：Done（已完成后端实现、`TC-01 ~ TC-05` 考卷落地、`rag_service.py <= 185` 行校验与全量回归）
 - **提出日期**：2026-12-01
 - **责任分工**：规约 / 考卷 / Code Review / 合入 = Gemini ｜ 编码 / 单测 / 跑测 / `pack_review.py` 交付 = ZCode
 

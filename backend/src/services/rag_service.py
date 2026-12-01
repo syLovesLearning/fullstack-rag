@@ -14,17 +14,9 @@ from src.infra.pkulaw_mcp import PkulawMcpClient
 from src.infra.tokenizer import tokenize_for_bm25
 from src.repositories.rag_repo import RagRepo
 from src.schemas.rag import AskRequest, AskResponse, RetrieveResponse, SourceChunk, TraceStep
-from src.services.rag_agent_helpers import (
-    format_pkulaw_hits,
-    generate_answer,
-    resolve_guard_and_pkulaw,
-    rewrite_query,
-)
-from src.services.rag_fusion import (
-    chunk_reference as _chunk_reference,
-    format_citations as _format_citations,
-    fuse_rrf,
-)
+from src.services.rag_agent_helpers import format_pkulaw_hits, generate_answer, resolve_guard_and_pkulaw, rewrite_query
+from src.services.rag_context_builder import expand_sources_window, extract_case_slots
+from src.services.rag_fusion import chunk_reference as _chunk_reference, format_citations as _format_citations, fuse_rrf
 from src.services.rerank_service import RerankService
 
 
@@ -130,6 +122,12 @@ class RagService:
                     "law_boosted_cases": sum(1 for s in sources if s.law_link_score)},
         ))
 
+        # 007：相邻切片扩窗（不改原 content）+ 案情槽位提取
+        if payload.enable_context_window:
+            sources, win_detail = await expand_sources_window(self._repo, sources, True)
+            traces.append(TraceStep(step="4.2_context_window", title="相邻切片扩窗 (Context Window)", elapsed_ms=win_detail["elapsed_ms"], detail=win_detail))
+        case_slots = extract_case_slots(payload.question, payload.history)
+
         # 003：Rerank 精排（HTTP /rerank；未配置或异常时本地词面+法条锚点降级），位于融合之后、护栏之前
         if payload.enable_rerank:
             sources, rerank_detail = await self._rerank.rerank(effective_query, sources, payload.top_k)
@@ -150,7 +148,7 @@ class RagService:
             query=payload.question, search_mode=mode, provider=settings.embedding_provider,
             elapsed_ms=int((time.perf_counter() - t_start) * 1000), traces=traces, sources=sources,
             pkulaw_sources=pkulaw_hits, rewritten_query=effective_query if rewritten else None,
-            refused=below, mcp_fallback_triggered=mcp_fallback,
+            refused=below, mcp_fallback_triggered=mcp_fallback, case_slots=case_slots,
         )
 
     async def ask(self, payload: AskRequest) -> AskResponse:
@@ -176,7 +174,7 @@ class RagService:
         effective_question = res.rewritten_query or payload.question
         answer = await generate_answer(
             self._http, effective_question, res.sources,
-            pkulaw_sources=res.pkulaw_sources if res.mcp_fallback_triggered else None,
+            pkulaw_sources=res.pkulaw_sources if res.mcp_fallback_triggered else None, case_slots=res.case_slots,
         )
         if res.mcp_fallback_triggered and res.pkulaw_sources:
             answer = "本地知识库相关性低于阈值，已自动触发北大法宝 MCP 补查。\n" + answer

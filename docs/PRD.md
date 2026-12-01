@@ -147,6 +147,21 @@ flowchart LR
   - 上下文只取当前活跃线程最近 3 轮（最多 6 条 `{role, content}`），杜绝跨话题上下文串味。
   - 助手回答以轻量安全富文本渲染（`###` 标题、`**加粗**`、`[n]` 可点击引用角标），先整体 HTML 转义防 XSS、不引入重型 Markdown 库；点击 `[n]` 角标可下钻高亮对应来源切片，每条回复含「查看本轮 Trace」折叠胶囊。
 
+### FR-10：相邻切片扩窗与多轮案情槽位记忆（007）
+
+- **对应模块**：`backend/src/repositories/rag_search_repo.py`、`backend/src/services/rag_context_builder.py`、`backend/src/services/rag_service.py`、`backend/src/services/rag_agent_helpers.py`。
+- **现状能力**：
+  - `AskRequest.enable_context_window=true` 时，单条 SQL 批量拉取命中切片的前后相邻块（忽略负索引），拼接前块末尾 220 字 + 当前块 + 后块开头 220 字写入 `SourceChunk.context_text` 送入 LLM，同时保留原 `content` 供前端溯源。
+  - 自动从多轮 `history` 与当前提问累积提取 `tenure`、`salary`、`termination_reason`、`evidence` 写入 `RetrieveResponse.case_slots`，并在生成阶段注入 `[已确认案情背景]` 前缀。
+
+### FR-11：SSE 流式问答与上下文忠实度校验（008）
+
+- **对应模块**：`backend/src/services/rag_stream_service.py`、`backend/src/api/rag.py`、`backend/src/services/eval_service.py`、`frontend/src/api/ragStreamClient.ts`、`frontend/src/views/RagWorkspaceView.vue`。
+- **现状能力**：
+  - 提供 `POST /api/v1/rag/ask/stream` SSE 接口，先秒推 `retrieval` 帧（含完整 Trace 与命中片段），再逐字推送 `delta` 增量，最后推送 `done`（含总耗时与生成 Trace）。
+  - 前端「RAG 问答」按钮接入 `streamAskQuestion()` 实现检索秒出与打字机流式输出。
+  - `EvalService.check_faithfulness()` 支持校验回答中的 `[n]` 引用角标越界与实体法条幻觉。
+
 ---
 
 ## 5. V0 质量基线与已知技术债

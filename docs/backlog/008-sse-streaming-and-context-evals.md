@@ -1,6 +1,6 @@
 # 008-sse-streaming-and-context-evals
 
-- **状态**：Draft（待 `007` 合入 `master` 并由 Gemini 改为 `Approved` 后施工）
+- **状态**：Done（已完成 SSE 流式接口、前端流式消费、忠实度校验、`TC-01 ~ TC-04` 考卷落地与全量回归）
 - **提出日期**：2026-12-01
 - **责任分工**：规约 / 考卷 / Code Review / 合入 = Gemini ｜ 编码 / 单测 / 跑测 / `pack_review.py` 交付 = ZCode
 
