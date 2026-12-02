@@ -83,6 +83,7 @@
 
 | File | Lines | Exports / Component |
 | :--- | :--- | :--- |
+| `frontend/src/api/chatClient.ts` | `41/200` | ChatMessageDto, ChatThreadDto, listThreads, createThreadApi, appendThreadMessageApi, deleteThreadApi |
 | `frontend/src/api/client.ts` | `75/200` | UserInfo, AuthResponse, apiUrl, apiRequest, fetchAuthMode, devLogin, passcodeLogin, loginUser, registerUser, fetchMe |
 | `frontend/src/api/compensationClient.ts` | `29/200` | CompensationRequest, CompensationResult, estimateCompensation |
 | `frontend/src/api/lawGraphClient.ts` | `51/200` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse, fetchLawGraph |
@@ -103,7 +104,7 @@
 | `frontend/src/components/RetrievalComparePanel.vue` | `61/200` | RetrievalComparePanel |
 | `frontend/src/components/TracePanel.vue` | `94/200` | TracePanel |
 | `frontend/src/components/WorkspaceSidebar.vue` | `70/200` | WorkspaceSidebar |
-| `frontend/src/composables/useChatHistory.ts` | `151/200` | ChatRecord, ChatThread, useChatHistory |
+| `frontend/src/composables/useChatHistory.ts` | `198/200` | ChatRecord, ChatThread, useChatHistory |
 | `frontend/src/data/pkulawPresets.ts` | `52/200` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
 | `frontend/src/main.ts` | `5/200` | - |
 | `frontend/src/utils/richCitation.ts` | `28/200` | escapeHtml, renderRichText |
@@ -121,6 +122,7 @@
 | `backend/tests/test_010_compensation.py` | `6` | 010 确定性劳动法赔偿试算器 — 不可篡改考卷（TC-01 ~ TC-06）。 |
 | `backend/tests/test_012a_chat_repo.py` | `3` | 012a 会话线程与消息持久化 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_012b_chat_api.py` | `3` | 012b 会话线程 REST 接口 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
+| `backend/tests/test_012c_chat_sync.py` | `2` | 012c 前端线程同步 — 不可篡改考卷（TC-01 ~ TC-02，ACI 路标）。 |
 | `backend/tests/test_013a_case_cards_synthesis.py` | `3` | 013a 结构化案例/法条卡片与 synthesis 全景归纳 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_agentic_002.py` | `8` | 002 Agentic RAG — 不可篡改考卷（TC-01 ~ TC-06）。 |
 | `backend/tests/test_api_routes.py` | `9` | 接口冒烟测试：路由装配、鉴权、请求校验与响应结构（依赖注入 fake，不依赖数据库）。 |
