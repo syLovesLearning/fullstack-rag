@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src.api import auth, cases, chat, eval as eval_api, rag
+from src.api import auth, cases, chat, eval as eval_api, rag, rag_mcp
 from src.config import settings
 from src.infra.http_client import close_http_client, create_http_client
 from src.infra.postgres import close_pg_pool, create_pg_pool
@@ -55,6 +55,7 @@ async def catch_exceptions_middleware(request: Request, call_next):
 
 app.include_router(auth.router)
 app.include_router(rag.router)
+app.include_router(rag_mcp.router)
 app.include_router(cases.router)
 app.include_router(eval_api.router)
 app.include_router(chat.router)

@@ -1,5 +1,6 @@
 """案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）与法条→案例关联图谱接口。"""
 
+import inspect
 import json
 import re
 from uuid import UUID
@@ -28,6 +29,21 @@ _SYSTEM_PROMPT = (
     '"duration_months":null,"duration_note":"如2024-04仲裁至2024-11一审(未提则空串)",'
     '"hearing_count":null,"court_fee":"如案件受理费10元由公司负担(未提则空串)"}'
 )
+
+
+class _GroupScopedRepo:
+    def __init__(self, repo: object, groups: list[str]) -> None:
+        self._repo = repo
+        self._groups = groups
+
+    def __getattr__(self, name: str):
+        return getattr(self._repo, name)
+
+    async def list_documents(self) -> list[dict]:
+        method = self._repo.list_documents
+        if "user_groups" in inspect.signature(method).parameters:
+            return await method(user_groups=self._groups)
+        return await method()
 
 
 def _normalize(obj: dict) -> tuple[list[str], list[str], str, str, dict]:
@@ -73,10 +89,11 @@ async def estimate_compensation_endpoint(
 async def get_law_graph(
     limit_laws: int = Query(default=12, ge=1, le=50),
     limit_cases: int = Query(default=20, ge=1, le=100),
-    _auth: AuthContext = Depends(get_current_auth),
+    auth: AuthContext = Depends(get_current_auth),
     repo: RagRepo = Depends(get_rag_repo),
 ) -> LawGraphResponse:
-    return await LawGraphService(repo).build_graph(limit_laws=limit_laws, limit_cases=limit_cases)
+    scoped = repo if auth.role == "admin" else _GroupScopedRepo(repo, auth.groups)
+    return await LawGraphService(scoped).build_graph(limit_laws=limit_laws, limit_cases=limit_cases)
 
 
 @router.post("/documents/{doc_id}/reextract", response_model=DocumentOut)

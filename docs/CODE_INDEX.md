@@ -7,11 +7,12 @@
 | File | Lines | Exports | Internal Deps | Summary |
 | :--- | :--- | :--- | :--- | :--- |
 | `backend/src/api/auth.py` | `85/200` | dev_login, register, login, get_me, passcode_login, get_auth_mode | src.api.deps, src.config, src.repositories.user_repo, src.schemas.auth | 鉴权接口：支持开发一键登录、个人密钥门禁、正式注册与密码登录。 |
-| `backend/src/api/cases.py` | `118/200` | estimate_compensation_endpoint, get_law_graph, reextract_document | src.api.deps, src.config, src.repositories.rag_repo, src.schemas.auth, src.schemas.compensation, src.schemas.law_graph, src.schemas.rag, src.services.compensation_service, src.services.law_graph_service | 案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）与法条→案例关联图谱接口。 |
+| `backend/src/api/cases.py` | `135/200` | estimate_compensation_endpoint, get_law_graph, reextract_document | src.api.deps, src.config, src.repositories.rag_repo, src.schemas.auth, src.schemas.compensation, src.schemas.law_graph, src.schemas.rag, src.services.compensation_service, src.services.law_graph_service | 案例结构化摘录（诉求-事实-法条-判定链、发起者、违法行为与诉讼成本）与法条→案例关联图谱接口。 |
 | `backend/src/api/chat.py` | `70/200` | list_threads, create_thread, get_thread, add_message, delete_thread | src.api.deps, src.repositories.chat_repo, src.schemas.auth, src.schemas.chat | 012b 会话线程 REST 接口（/api/v1/rag/threads，按登录用户严格隔离）。 |
 | `backend/src/api/deps.py` | `92/200` | create_access_token, get_user_repo, get_rag_repo, get_eval_repo, get_chat_repo, get_pkulaw_client, get_ingest_service, get_rag_service, get_eval_service, get_current_auth, require_writable | src.config, src.infra.embeddings, src.infra.pkulaw_mcp, src.repositories.chat_repo, src.repositories.eval_repo, src.repositories.rag_repo, src.repositories.user_repo, src.schemas.auth, src.services.eval_service, src.services.ingest_service, src.services.rag_service | FastAPI 依赖注入装配与 JWT 鉴权。 |
 | `backend/src/api/eval.py` | `87/200` | list_eval_cases, create_eval_case, update_eval_case, delete_eval_case, generate_eval_cases, run_eval_suite | src.api.deps, src.repositories.eval_repo, src.schemas.auth, src.schemas.rag, src.services.eval_service | RAG 测试集维护与批量命中率评测路由。 |
-| `backend/src/api/rag.py` | `198/200` | get_pkulaw_status, mcp_post_raw, mcp_fetch_data, list_documents, list_document_chunks, upload_document, delete_document, retrieve_chunks, ask_question, ask_question_stream | src.api.deps, src.config, src.infra.pkulaw_mcp, src.repositories.rag_repo, src.schemas.auth, src.schemas.rag, src.services.ingest_service, src.services.rag_service, src.services.rag_stream_service | RAG 路由：大文件流式上传、切片检视、召回命中测试、MCP 文书/内容获取接口与问答。 |
+| `backend/src/api/rag.py` | `141/200` | list_documents, list_document_chunks, upload_document, delete_document, retrieve_chunks, ask_question, ask_question_stream | src.api.deps, src.config, src.repositories.rag_repo, src.schemas.auth, src.schemas.rag, src.services.ingest_service, src.services.rag_service, src.services.rag_stream_service | RAG 路由：大文件流式上传、切片检视、召回命中测试与问答（MCP 路由见 rag_mcp.py）。 |
+| `backend/src/api/rag_mcp.py` | `85/200` | get_pkulaw_status, mcp_post_raw, mcp_fetch_data | src.api.deps, src.config, src.infra.pkulaw_mcp, src.repositories.rag_repo, src.schemas.auth, src.schemas.rag, src.services.ingest_service | 014b：北大法宝 MCP 状态与抓取路由，HTTP 路径保持 /api/v1/rag/... 不变。 |
 | `backend/src/config.py` | `54/200` | Settings | - | 全局配置：优先向上查找 .env；找不到时回落到 backend/.env。 |
 | `backend/src/infra/embeddings.py` | `125/200` | LocalHashEmbedding, OpenAICompatEmbedding, create_embedding_model | src.config | LlamaIndex 向量模型抽象层：默认确定性本地哈希向量（零依赖可测命中），预留本地/云端切换口子。 |
 | `backend/src/infra/http_client.py` | `12/200` | create_http_client, close_http_client | - | 全局异步 HTTPX 客户端生命周期管理（供 LLM / 视觉模型长耗时调用复用连接池）。 |
@@ -20,7 +21,7 @@
 | `backend/src/infra/pkulaw_mcp.py` | `192/200` | parse_mcp_items, PkulawMcpClient | src.config | 北大法宝 Streamable HTTP MCP 客户端：完全对齐 Postman 直连格式，支持案例/法条一键检索与解析。 |
 | `backend/src/infra/postgres.py` | `21/200` | create_pg_pool, close_pg_pool | - | PostgreSQL 异步连接池生命周期管理（psycopg3）。 |
 | `backend/src/infra/tokenizer.py` | `37/200` | tokenize_for_bm25, encode_bm25_tokens | - | 中英文混合分词器：将中文连续片段拆为单字+双字词组，使 PostgreSQL simple tsvector 原生支持中文 BM25。 |
-| `backend/src/main.py` | `65/200` | lifespan, catch_exceptions_middleware, health | src.api, src.config, src.infra.http_client, src.infra.postgres | FastAPI 应用入口：托管 PostgreSQL 连接池、HTTPX 客户端与全局异常日志。 |
+| `backend/src/main.py` | `66/200` | lifespan, catch_exceptions_middleware, health | src.api, src.config, src.infra.http_client, src.infra.postgres | FastAPI 应用入口：托管 PostgreSQL 连接池、HTTPX 客户端与全局异常日志。 |
 | `backend/src/repositories/chat_repo.py` | `113/200` | ChatRepo | - | 012a 会话线程与消息数据仓库（按 user_id 严格隔离）。 |
 | `backend/src/repositories/eval_repo.py` | `78/200` | EvalRepo | - | RAG 测试集与评测结果数据仓库。 |
 | `backend/src/repositories/rag_repo.py` | `172/200` | RagRepo | src.infra.tokenizer, src.repositories.rag_search_repo | RAG 文档与切片数据仓库（多路只读检索见 `rag_search_repo.RagSearchMixin`）。 |
@@ -67,9 +68,6 @@
 | `DELETE` | `/api/v1/rag/eval/cases/{case_id}` | `eval.py:delete_eval_case` |
 | `POST` | `/api/v1/rag/eval/generate` | `eval.py:generate_eval_cases` |
 | `POST` | `/api/v1/rag/eval/run` | `eval.py:run_eval_suite` |
-| `GET` | `/api/v1/rag/pkulaw/status` | `rag.py:get_pkulaw_status` |
-| `POST` | `/api/v1/rag/mcp/post` | `rag.py:mcp_post_raw` |
-| `POST` | `/api/v1/rag/mcp/fetch` | `rag.py:mcp_fetch_data` |
 | `GET` | `/api/v1/rag/documents` | `rag.py:list_documents` |
 | `GET` | `/api/v1/rag/documents/{doc_id}/chunks` | `rag.py:list_document_chunks` |
 | `POST` | `/api/v1/rag/documents/upload` | `rag.py:upload_document` |
@@ -77,6 +75,9 @@
 | `POST` | `/api/v1/rag/retrieve` | `rag.py:retrieve_chunks` |
 | `POST` | `/api/v1/rag/ask` | `rag.py:ask_question` |
 | `POST` | `/api/v1/rag/ask/stream` | `rag.py:ask_question_stream` |
+| `GET` | `/api/v1/rag/pkulaw/status` | `rag_mcp.py:get_pkulaw_status` |
+| `POST` | `/api/v1/rag/mcp/post` | `rag_mcp.py:mcp_post_raw` |
+| `POST` | `/api/v1/rag/mcp/fetch` | `rag_mcp.py:mcp_fetch_data` |
 | `GET` | `/health` | `main.py:health` |
 
 ## 3. Frontend Modules (`frontend/src/`)
@@ -125,6 +126,7 @@
 | `backend/tests/test_012c_chat_sync.py` | `2` | 012c 前端线程同步 — 不可篡改考卷（TC-01 ~ TC-02，ACI 路标）。 |
 | `backend/tests/test_013a_case_cards_synthesis.py` | `3` | 013a 结构化案例/法条卡片与 synthesis 全景归纳 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_014a_group_isolation_repo.py` | `3` | 014a 库表分组字段与 Repo 可见性过滤 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
+| `backend/tests/test_014b_group_isolation_api.py` | `3` | 014b API 分组隔离接线 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_agentic_002.py` | `8` | 002 Agentic RAG — 不可篡改考卷（TC-01 ~ TC-06）。 |
 | `backend/tests/test_api_routes.py` | `9` | 接口冒烟测试：路由装配、鉴权、请求校验与响应结构（依赖注入 fake，不依赖数据库）。 |
 | `backend/tests/test_api_smoke.py` | `2` | RAG 双路检索（向量 + BM25 RRF）、Trace 与测试集接口冒烟测试。 |

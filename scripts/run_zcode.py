@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ZCODE_CJS = Path(r"D:\Program Files\ZCode\resources\glm\zcode.cjs")
@@ -44,33 +45,65 @@ def main() -> int:
 
     zcode_cjs = Path(os.getenv("ZCODE_CJS", str(DEFAULT_ZCODE_CJS)))
     if not zcode_cjs.is_file():
-        print(f"[ERROR] 未找到 ZCode CLI: {zcode_cjs}", file=sys.stderr)
+        print(f"[ERROR] 未找到 ZCode CLI: {zcode_cjs}", file=sys.stderr, flush=True)
         return 2
 
     ticket_path = _find_ticket(args.ticket)
     prompt = _build_prompt(args.ticket, ticket_path)
     bus_dir = ROOT / ".agent-bus"
     bus_dir.mkdir(parents=True, exist_ok=True)
-    cli_log = bus_dir / "zcode_cli.log"
+    run_log = bus_dir / "zcode_run.log"
 
-    print(f"[run_zcode] 启动 ZCode CLI 执行 {ticket_path.name} (timeout={args.timeout}s)...")
-    env = {**os.environ}
+    print(f"[run_zcode] 启动 ZCode CLI 执行 {ticket_path.name} (timeout={args.timeout}s)...", flush=True)
+    env = {**os.environ, "PYTHONUNBUFFERED": "1"}
     env.setdefault("ZCODE_BUILTIN_PROVIDER_CONFIG_FILE", r"D:\Program Files\ZCode\resources\config\provider\zcode-builtin.json")
     env.setdefault("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE", str(Path.home() / ".zcode" / "v2" / "provider_config.json"))
-    proc = subprocess.run(
-        ["node", str(zcode_cjs), "-p", prompt, "--cwd", str(ROOT), "--mode", "yolo", "--no-color"],
-        cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=args.timeout,
+
+    cmd = ["node", str(zcode_cjs), "-p", prompt, "--cwd", str(ROOT), "--mode", "yolo", "--no-color"]
+    proc = subprocess.Popen(
+        cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace", bufsize=1,
     )
-    cli_log.write_text((proc.stdout or "") + "\n=== STDERR ===\n" + (proc.stderr or ""), encoding="utf-8")
-    print(f"[run_zcode] ZCode exit_code={proc.returncode} | 日志={cli_log}")
+
+    def _pump(log_fp) -> None:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+            log_fp.write(line)
+            log_fp.flush()
+
+    rc = 1
+    with run_log.open("w", encoding="utf-8", errors="replace") as log_fp:
+        reader = threading.Thread(target=_pump, args=(log_fp,), daemon=True)
+        reader.start()
+        try:
+            rc = proc.wait(timeout=args.timeout)
+        except subprocess.TimeoutExpired:
+            print(f"\n[run_zcode] 超时 ({args.timeout}s)，正在终止进程树 PID={proc.pid}...", flush=True)
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+            else:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+            rc = 124
+        finally:
+            reader.join(timeout=5)
+
+    print(f"[run_zcode] ZCode exit_code={rc} | 日志={run_log}", flush=True)
+    if rc == 124 and run_log.is_file():
+        tail = "\n".join(run_log.read_text(encoding="utf-8", errors="replace").splitlines()[-30:])
+        print(f"\n=== zcode_run.log (last 30 lines) ===\n{tail}", flush=True)
 
     report = bus_dir / "execution_report.md"
     if report.is_file():
         head = "\n".join(report.read_text(encoding="utf-8", errors="replace").splitlines()[:15])
-        print(f"\n=== execution_report.md (top 15 lines) ===\n{head}")
+        print(f"\n=== execution_report.md (top 15 lines) ===\n{head}", flush=True)
     else:
-        print("[WARN] 未生成 .agent-bus/execution_report.md")
-    return proc.returncode
+        print("[WARN] 未生成 .agent-bus/execution_report.md", flush=True)
+    return rc
 
 
 if __name__ == "__main__":

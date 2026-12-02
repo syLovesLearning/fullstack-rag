@@ -1,7 +1,7 @@
 """RAG 多路融合检索编排与 Trace 服务：融合见 rag_fusion，改写/拒答/MCP 兜底见 rag_agent_helpers，Rerank 精排见 rerank_service。
 `_chunk_reference` / `_format_citations` 以导入别名 re-export 兼容旧测试，对外接口 100% 不变。
 """
-
+import inspect
 import time
 from typing import Any
 
@@ -44,7 +44,7 @@ class RagService:
             vec_rows, bm25_rows, law_rows, law_case_rows, rrf_k, top_k, law_weight, anchor_labels
         )
 
-    async def retrieve(self, payload: AskRequest) -> RetrieveResponse:
+    async def retrieve(self, payload: AskRequest, user_groups: list[str] | None = None) -> RetrieveResponse:
         t_start = time.perf_counter()
         traces: list[TraceStep] = []
         # 002：多轮指代改写（离线规则降级 / 真实 LLM），改写词驱动后续全部检索通道（fix-001 真实计时）
@@ -61,7 +61,7 @@ class RagService:
         q_vec: list[float] | None = None
         bm25_query = ""
         vec_rows, bm25_rows, law_rows, law_case_rows = [], [], [], []
-
+        gkw = lambda fn: {"user_groups": user_groups} if user_groups is not None and "user_groups" in inspect.signature(fn).parameters else {}
         if mode in ("hybrid", "vector"):
             t0 = time.perf_counter()
             q_vec = await self._embed.aget_query_embedding(effective_query)
@@ -71,7 +71,7 @@ class RagService:
                 detail={"provider": settings.embedding_provider, "model": model_name, "dimension": len(q_vec)},
             ))
             t1 = time.perf_counter()
-            vec_rows = await self._repo.search_vector(q_vec, recall_limit, payload.doc_ids)
+            vec_rows = await self._repo.search_vector(q_vec, recall_limit, payload.doc_ids, **gkw(self._repo.search_vector))
             traces.append(TraceStep(
                 step="2_vector_recall", title="pgvector 稠密向量召回", elapsed_ms=int((time.perf_counter() - t1) * 1000),
                 detail={"hit_count": len(vec_rows), "top_hits": [{"file": r["file_name"], "chunk": r["chunk_index"], "cosine": r["score"]} for r in vec_rows[:5]]},
@@ -81,7 +81,7 @@ class RagService:
             t2 = time.perf_counter()
             unique_tokens = list(dict.fromkeys(tokenize_for_bm25(effective_query).split()))[:24]
             bm25_query = " | ".join(unique_tokens)
-            bm25_rows = await self._repo.search_bm25(bm25_query, recall_limit, payload.doc_ids)
+            bm25_rows = await self._repo.search_bm25(bm25_query, recall_limit, payload.doc_ids, **gkw(self._repo.search_bm25))
             traces.append(TraceStep(
                 step="3_bm25_recall", title="PostgreSQL tsvector BM25 关键词召回", elapsed_ms=int((time.perf_counter() - t2) * 1000),
                 detail={"tokens": unique_tokens, "hit_count": len(bm25_rows), "top_hits": [{"file": r["file_name"], "chunk": r["chunk_index"], "bm25": r["score"]} for r in bm25_rows[:5]]},
@@ -89,7 +89,7 @@ class RagService:
 
         # 独立法条通道：不和 200+ 案例抢 Top-15 席位，稳定捞出最相关的 3 条法条
         t_law = time.perf_counter()
-        law_rows = await self._repo.search_law_chunks(q_vec, bm25_query, limit=3, doc_ids=payload.doc_ids)
+        law_rows = await self._repo.search_law_chunks(q_vec, bm25_query, limit=3, doc_ids=payload.doc_ids, **gkw(self._repo.search_law_chunks))
         traces.append(TraceStep(
             step="3.2_law_recall", title="法条独立通道召回 (Law Channel)", elapsed_ms=int((time.perf_counter() - t_law) * 1000),
             detail={"hit_count": len(law_rows), "laws": [{"file": r["file_name"], "score": r["score"]} for r in law_rows]},
@@ -102,7 +102,7 @@ class RagService:
         if payload.law_boost_weight > 0 and anchors:
             t_link = time.perf_counter()
             law_case_rows = await self._repo.search_cases_by_articles(
-                build_case_like_patterns(anchors), recall_limit, payload.doc_ids
+                build_case_like_patterns(anchors), recall_limit, payload.doc_ids, **gkw(self._repo.search_cases_by_articles)
             )
             traces.append(TraceStep(
                 step="3.5_law_to_case", title="法条 → 案例关联增强 (Law-to-Case)", elapsed_ms=int((time.perf_counter() - t_link) * 1000),
@@ -153,8 +153,8 @@ class RagService:
             refused=below, mcp_fallback_triggered=mcp_fallback, case_slots=case_slots,
         )
 
-    async def ask(self, payload: AskRequest) -> AskResponse:
-        res = await self.retrieve(payload)
+    async def ask(self, payload: AskRequest, user_groups: list[str] | None = None) -> AskResponse:
+        res = await self.retrieve(payload, user_groups)
         if res.refused:
             # 低分拒答护栏：禁止调用回答 LLM，直接返回固定拒答文案
             res.traces.append(TraceStep(step="6_refuse", title="低分拒答（不调用回答模型）", elapsed_ms=0,
