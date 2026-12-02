@@ -18,7 +18,7 @@
 | `010-labor-compensation-calculator.md` | Done（已完成前后端实现、`TC-01 ~ TC-06` 考卷落地、`verify.py` 全量回归与合入 `master`） | 010-labor-compensation-calculator |
 | `012a-chat-threads-schema-and-repo.md` | Done（5 轮 0 返工完成开发、`verify.py` 全绿、Review Approved 并合入 master） | 012a-chat-threads-schema-and-repo |
 | `012b-chat-threads-api.md` | Done（4 轮 0 返工完成开发、`verify.py` 全绿、Review Approved 并合入 master） | 012b-chat-threads-api |
-| `012c-chat-threads-frontend-sync.md` | Approved（`012b` 已合入 `master`，允许 ZCode 立即施工） | 012c-chat-threads-frontend-sync |
+| `012c-chat-threads-frontend-sync.md` | Done（5 轮完成开发、2 轮自修通过 `verify.py`、Review Approved 并合入 master） | 012c-chat-threads-frontend-sync |
 | `013a-ima-case-cards-and-synthesis.md` | Done（4 轮完成开发、`verify.py` 一次全绿、Review Approved 并合入 master） | 013a-ima-case-cards-and-synthesis |
 | `013b-ima-case-cards-ui.md` | Draft（待 `013a` 与 `012c` 合入 `master` 后改为 `Approved` 施工） | 013b-ima-case-cards-ui |
 | `014a-group-isolation-schema-and-repo.md` | Approved（`014` 竖切第 1 单：库表分组字段 + Repo 可见性过滤，与 `012c` 零文件重叠，允许 ZCode 立即施工） | 014a-group-isolation-schema-and-repo |

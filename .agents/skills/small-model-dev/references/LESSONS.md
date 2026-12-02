@@ -27,3 +27,7 @@
 ### L-06（来源：fix-002 4 步低轮次复测）
 - **成功基准**：采用「第 1 轮并发全读 → 第 2 轮并发改码+写测试 → 第 3 轮一次 `verify.py` → 第 4 轮报告+打包」后，`fix-002`（3 个前端文件 + 1 个测试）仅 **4 个工具轮次 / 0 次报错 / 0 次返工** 一次全绿通过。
 - **细节微调**：任务单中不再硬编码“当前 N 行”，统一写「实时行数见 `CODE_INDEX.md`」，避免前单合入后差 1 行造成轻微偏差。
+
+### L-07（来源：012c 执行自述复盘）
+- **卡点现象**：前端 TS 模块新增值导入（如 `useChatHistory.ts` 导入 `chatClient.ts` 再导入 `client.ts`）时，Node ESM 单测因缺少 `.ts` 扩展名报 `ERR_MODULE_NOT_FOUND`。
+- **改进动作**：在 `PITFALLS.md` 或前端任务单明确约定：被 Node 单测直接执行的前端 TS 值导入链**必须显式带 `.ts` 扩展名**（`tsconfig` 已开 `allowImportingTsExtensions`）。

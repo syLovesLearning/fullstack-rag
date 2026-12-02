@@ -139,11 +139,11 @@ flowchart LR
   - 前端子视图采用 `defineAsyncComponent` 懒加载，本地知识库收拢为独立分页菜单（支持服务端分页、关键词与类型过滤），案例台账接入分页与关键词过滤。
   - 升级全链路 Trace 诊断面板（总耗时占比条、改写/拒答/降级摘要、一键复制 JSON），并支持多轮会话与 Trace 历史持久化回放及自动携带上下文触发多轮指代改写。
 
-### FR-09：多会话线程对话流与富文本引用下钻（006）
+### FR-09：多会话线程对话流、PG 持久化与富文本引用下钻（006 / 012）
 
-- **对应模块**：`frontend/src/composables/useChatHistory.ts`、`frontend/src/components/ChatThreadPanel.vue`、`frontend/src/utils/richCitation.ts`、`frontend/src/views/RagWorkspaceView.vue`、`frontend/src/components/RetrievalComparePanel.vue`。
+- **对应模块**：`backend/src/api/chat.py`、`repositories/chat_repo.py`、`schemas/chat.py`、`frontend/src/api/chatClient.ts`、`composables/useChatHistory.ts`、`components/ChatThreadPanel.vue`、`utils/richCitation.ts`、`views/RagWorkspaceView.vue`。
 - **现状能力**：
-  - 「双路问答 & Trace」页签由单次覆写卡升级为多会话线程对话流：支持新建/切换/删除线程、自动用首条提问命名、删除到空自动补默认会话；持久化至 `fullstack_rag_threads_v1`（最多 10 线程、每线程 20 轮），并兼容迁移旧版扁平历史 `fullstack_rag_chat_history_v1`。
+  - 「双路问答 & Trace」页签由单次覆写卡升级为多会话线程对话流：支持新建/切换/删除线程、自动用首条提问命名、删除到空自动补默认会话；持久化至 PostgreSQL（`chat_threads` / `chat_messages`，按 `user_id` 严格隔离），并保留 `localStorage`（`fullstack_rag_threads_v1` / 兼容迁移 `fullstack_rag_chat_history_v1`）作为离线缓存与降级。
   - 上下文只取当前活跃线程最近 3 轮（最多 6 条 `{role, content}`），杜绝跨话题上下文串味。
   - 助手回答以轻量安全富文本渲染（`###` 标题、`**加粗**`、`[n]` 可点击引用角标），先整体 HTML 转义防 XSS、不引入重型 Markdown 库；对话流最新轮次紧贴顶部输入框置顶，点击 `[n]` 角标可自动切换该轮次来源并平滑滚动高亮对应切片，每条回复含「查看本轮 Trace」折叠胶囊。
 

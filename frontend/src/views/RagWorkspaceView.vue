@@ -48,7 +48,7 @@ const sources = ref<SourceChunk[]>([])
 const pkulawSources = ref<PkulawHit[]>([])
 const highlightedIdx = ref<number | null>(null)
 
-const { threads, activeThreadId, activeThread, addRecord, patchRecord, buildHistoryPayload, createThread, switchThread, deleteThread, clearThreads } = useChatHistory()
+const { threads, activeThreadId, activeThread, addRecord, patchRecord, buildHistoryPayload, createThread, switchThread, deleteThread, clearThreads } = useChatHistory(props.token)
 
 async function refreshDocs() {
   try { docs.value = await listDocuments(props.token); docsLoaded.value = true } catch { /* ignore */ }
