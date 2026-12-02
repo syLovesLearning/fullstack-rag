@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue'
 import {
   fetchPkulawStatus, listDocuments, retrieveChunks,
   type PkulawHit, type RagDocument, type RetrieveResponse, type SourceChunk,
@@ -8,7 +8,7 @@ import { streamAskQuestion } from '../api/ragStreamClient'
 import ChatThreadPanel from '../components/ChatThreadPanel.vue'
 import RetrievalComparePanel from '../components/RetrievalComparePanel.vue'
 import WorkspaceSidebar, { type NavKey } from '../components/WorkspaceSidebar.vue'
-import { useChatHistory } from '../composables/useChatHistory'
+import { useChatHistory, type ChatRecord } from '../composables/useChatHistory'
 
 const KnowledgeBaseView = defineAsyncComponent(() => import('../components/KnowledgeBaseView.vue'))
 const CaseTableView = defineAsyncComponent(() => import('../components/CaseTableView.vue'))
@@ -56,7 +56,15 @@ async function refreshDocs() {
 
 function inspectDoc(doc: RagDocument) { inspectedDoc.value = doc; activeNav.value = 'chunks' }
 function jumpToAsk(prompt: string) { question.value = prompt; activeNav.value = 'hit' }
-function citeSource(idx: number) { highlightedIdx.value = idx }
+function citeSource(idx: number, msg?: ChatRecord) {
+  // fix-002：切换为该轮历史消息自身的来源，并平滑滚动到对应来源卡片
+  if (msg?.sources?.length) {
+    sources.value = msg.sources
+    pkulawSources.value = msg.pkulawSources || []
+  }
+  highlightedIdx.value = idx
+  void nextTick(() => document.getElementById(`cite-card-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+}
 
 async function runQuery(mode: 'retrieve' | 'ask') {
   const q = question.value.trim()

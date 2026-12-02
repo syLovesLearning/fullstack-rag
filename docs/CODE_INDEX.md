@@ -98,7 +98,7 @@
 | `frontend/src/data/pkulawPresets.ts` | `52/200` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
 | `frontend/src/main.ts` | `5/200` | - |
 | `frontend/src/utils/richCitation.ts` | `28/200` | escapeHtml, renderRichText |
-| `frontend/src/views/RagWorkspaceView.vue` | `186/200` | RagWorkspaceView |
+| `frontend/src/views/RagWorkspaceView.vue` | `194/200` | RagWorkspaceView |
 
 ## 4. Automated Test Suite (`backend/tests/`)
 
@@ -115,6 +115,7 @@
 | `backend/tests/test_api_smoke.py` | `2` | RAG 双路检索（向量 + BM25 RRF）、Trace 与测试集接口冒烟测试。 |
 | `backend/tests/test_bm25_rerank_003.py` | `6` | 003 跨平台中文 BM25 加固 + 可选 Rerank 精排 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_fix_001_timeline_ttft.py` | `3` | fix-001 问诊时间线与首字延迟 — 不可篡改考卷（TC-01 ~ TC-03）。 |
+| `backend/tests/test_fix_002_order_and_cite_jump.py` | `3` | fix-002 对话置顶与引用角标下钻 — 不可篡改考卷（TC-01 ~ TC-03）。 |
 | `backend/tests/test_law_graph_004.py` | `5` | 004 法条→案例关联图谱与裁判逻辑下钻 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_refactor_001a.py` | `6` | 001A 拆分超 200 行核心模块 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_repo_db.py` | `6` | 仓库层集成测试（使用独立 rag_db_test；PostgreSQL 不可用时自动跳过）。 |
