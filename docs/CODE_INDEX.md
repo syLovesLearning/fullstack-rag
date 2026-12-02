@@ -23,8 +23,8 @@
 | `backend/src/main.py` | `65/200` | lifespan, catch_exceptions_middleware, health | src.api, src.config, src.infra.http_client, src.infra.postgres | FastAPI 应用入口：托管 PostgreSQL 连接池、HTTPX 客户端与全局异常日志。 |
 | `backend/src/repositories/chat_repo.py` | `113/200` | ChatRepo | - | 012a 会话线程与消息数据仓库（按 user_id 严格隔离）。 |
 | `backend/src/repositories/eval_repo.py` | `78/200` | EvalRepo | - | RAG 测试集与评测结果数据仓库。 |
-| `backend/src/repositories/rag_repo.py` | `159/200` | RagRepo | src.infra.tokenizer, src.repositories.rag_search_repo | RAG 文档与切片数据仓库（多路只读检索见 `rag_search_repo.RagSearchMixin`）。 |
-| `backend/src/repositories/rag_search_repo.py` | `183/200` | RagSearchMixin | src.infra.tokenizer | RAG 多路检索查询 Mixin：pgvector 向量 / tsvector BM25 / 独立法条通道 / 法条→案例关联。 |
+| `backend/src/repositories/rag_repo.py` | `172/200` | RagRepo | src.infra.tokenizer, src.repositories.rag_search_repo | RAG 文档与切片数据仓库（多路只读检索见 `rag_search_repo.RagSearchMixin`）。 |
+| `backend/src/repositories/rag_search_repo.py` | `198/200` | RagSearchMixin | src.infra.tokenizer | RAG 多路检索查询 Mixin：pgvector 向量 / tsvector BM25 / 独立法条通道 / 法条→案例关联。 |
 | `backend/src/repositories/user_repo.py` | `90/200` | UserRepo | - | 用户与权限数据仓库（支持角色、分组与 PBKDF2 密码校验）。 |
 | `backend/src/schemas/auth.py` | `35/200` | AuthContext, DevLoginRequest, RegisterRequest, LoginRequest, PasscodeLoginRequest | - | 鉴权上下文与登录注册请求模型。 |
 | `backend/src/schemas/chat.py` | `41/200` | ChatMessageCreate, ChatMessageOut, ChatThreadCreate, ChatThreadOut | - | 012a 多轮会话持久化 Pydantic 模型（线程 / 消息）。 |
@@ -124,6 +124,7 @@
 | `backend/tests/test_012b_chat_api.py` | `3` | 012b 会话线程 REST 接口 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_012c_chat_sync.py` | `2` | 012c 前端线程同步 — 不可篡改考卷（TC-01 ~ TC-02，ACI 路标）。 |
 | `backend/tests/test_013a_case_cards_synthesis.py` | `3` | 013a 结构化案例/法条卡片与 synthesis 全景归纳 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
+| `backend/tests/test_014a_group_isolation_repo.py` | `3` | 014a 库表分组字段与 Repo 可见性过滤 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_agentic_002.py` | `8` | 002 Agentic RAG — 不可篡改考卷（TC-01 ~ TC-06）。 |
 | `backend/tests/test_api_routes.py` | `9` | 接口冒烟测试：路由装配、鉴权、请求校验与响应结构（依赖注入 fake，不依赖数据库）。 |
 | `backend/tests/test_api_smoke.py` | `2` | RAG 双路检索（向量 + BM25 RRF）、Trace 与测试集接口冒烟测试。 |

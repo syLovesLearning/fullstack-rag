@@ -1,6 +1,6 @@
 # 014a-group-isolation-schema-and-repo
 
-- **状态**：Approved（`014` 竖切第 1 单：库表分组字段 + Repo 可见性过滤，与 `012c` 零文件重叠，允许 ZCode 立即施工）
+- **状态**：Done（已由 ZCode CLI 实测完成并验收合并至 `master`）
 - **提出日期**：2026-12-02
 - **责任分工**：规约 / 考卷 / Review = Gemini ｜ 施工 / 单测 / `verify.py` = ZCode
 

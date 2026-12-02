@@ -21,8 +21,8 @@
 | `012c-chat-threads-frontend-sync.md` | Done（5 轮完成开发、2 轮自修通过 `verify.py`、Review Approved 并合入 master） | 012c-chat-threads-frontend-sync |
 | `013a-ima-case-cards-and-synthesis.md` | Done（4 轮完成开发、`verify.py` 一次全绿、Review Approved 并合入 master） | 013a-ima-case-cards-and-synthesis |
 | `013b-ima-case-cards-ui.md` | Draft（待 `013a` 与 `012c` 合入 `master` 后改为 `Approved` 施工） | 013b-ima-case-cards-ui |
-| `014a-group-isolation-schema-and-repo.md` | Approved（`014` 竖切第 1 单：库表分组字段 + Repo 可见性过滤，与 `012c` 零文件重叠，允许 ZCode 立即施工） | 014a-group-isolation-schema-and-repo |
-| `014b-group-isolation-api-wiring.md` | Draft（待 `014a` 合入 `master` 后改为 `Approved` 施工） | 014b-group-isolation-api-wiring |
+| `014a-group-isolation-schema-and-repo.md` | Done（已由 ZCode CLI 实测完成并验收合并至 `master`） | 014a-group-isolation-schema-and-repo |
+| `014b-group-isolation-api-wiring.md` | Approved（`014a` 已合入 `master`，允许 ZCode 施工） | 014b-group-isolation-api-wiring |
 | `fix-001-qa-timeline-and-ttft.md` | Done（已完成开发、90 passed 回归、Review Approved 并合入 master） | fix-001-qa-timeline-and-ttft |
 | `fix-002-thread-order-and-citation-jump.md` | Done（4 轮 0 返工完成开发、`verify.py` 全绿、Review Approved 并合入 master） | fix-002-thread-order-and-citation-jump |
 | `fix-003-law-graph-exact-match-and-ui-width.md` | Done（2 轮熔断交回 Gemini 补全边界正则后通过，`verify.py` 全绿并合入 master） | fix-003-law-graph-exact-match-and-ui-width |

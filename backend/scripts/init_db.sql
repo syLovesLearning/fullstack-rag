@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS rag_documents (
     favor_reason     TEXT NOT NULL DEFAULT '',
     case_detail      JSONB NOT NULL DEFAULT '{}'::jsonb,
     owner_id         UUID REFERENCES users(id) ON DELETE SET NULL,
+    visibility_groups TEXT[] NOT NULL DEFAULT ARRAY['public'],
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -40,9 +41,11 @@ ALTER TABLE rag_documents ADD COLUMN IF NOT EXISTS outcomes JSONB NOT NULL DEFAU
 ALTER TABLE rag_documents ADD COLUMN IF NOT EXISTS favor_party TEXT NOT NULL DEFAULT 'unknown';
 ALTER TABLE rag_documents ADD COLUMN IF NOT EXISTS favor_reason TEXT NOT NULL DEFAULT '';
 ALTER TABLE rag_documents ADD COLUMN IF NOT EXISTS case_detail JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE rag_documents ADD COLUMN IF NOT EXISTS visibility_groups TEXT[] NOT NULL DEFAULT ARRAY['public'];
 
 CREATE INDEX IF NOT EXISTS idx_rag_documents_created ON rag_documents (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_rag_documents_favor ON rag_documents (favor_party);
+CREATE INDEX IF NOT EXISTS idx_rag_documents_groups ON rag_documents USING gin (visibility_groups);
 
 CREATE TABLE IF NOT EXISTS rag_chunks (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
