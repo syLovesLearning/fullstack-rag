@@ -10,6 +10,7 @@ import jwt
 from src.config import settings
 from src.infra.embeddings import create_embedding_model
 from src.infra.pkulaw_mcp import PkulawMcpClient
+from src.repositories.chat_repo import ChatRepo
 from src.repositories.eval_repo import EvalRepo
 from src.repositories.rag_repo import RagRepo
 from src.repositories.user_repo import UserRepo
@@ -43,6 +44,10 @@ def get_rag_repo(request: Request) -> RagRepo:
 
 def get_eval_repo(request: Request) -> EvalRepo:
     return EvalRepo(request.app.state.pg_pool)
+
+
+def get_chat_repo(request: Request) -> ChatRepo:
+    return ChatRepo(request.app.state.pg_pool)
 
 
 def get_pkulaw_client(request: Request) -> PkulawMcpClient:
