@@ -44,9 +44,14 @@ def test_tc01_all_src_files_within_200_lines() -> None:
         line_count = len(py.read_text(encoding="utf-8").splitlines())
         if line_count > 200:
             offenders.append(f"{py.relative_to(BACKEND)}={line_count}")
-    assert not offenders, f"超 200 行红线文件: {offenders}"
+    assert not offenders, (
+        f"[LINE_LIMIT] 后端超 200 行红线 | files={offenders}\n"
+        f"修复指引=拆分子模块保持 <=200 行，严禁修改本阈值绕过\n"
+        f"复检命令=pytest tests/test_refactor_001a.py -q"
+    )
     for rel in TARGET_FILES:
-        assert len((SRC_DIR / rel).read_text(encoding="utf-8").splitlines()) <= 200
+        n = len((SRC_DIR / rel).read_text(encoding="utf-8").splitlines())
+        assert n <= 200, f"[LINE_LIMIT] {SRC_DIR / rel}={n} > 200（严禁修改本阈值绕过）"
 
 
 # ---------- TC-02：RagRepo 向后兼容 ----------
@@ -151,6 +156,10 @@ def test_tc05_legacy_test_files_intact_35_cases() -> None:
             isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
             for node in ast.walk(tree)
         )
-        assert n == count, f"{fname} 旧测试数量被改动: {n} != {count}（严禁删改旧测试）"
+        assert n == count, (
+            f"[LEGACY_TEST_GUARD] {TEST_DIR / fname} 用例数被改动: {n} != {count}\n"
+            f"修复指引=恢复被删改的旧测试用例，严禁修改或放宽历史测试绕过\n"
+            f"复检命令=pytest tests/test_refactor_001a.py -q"
+        )
         total += n
     assert total == 35

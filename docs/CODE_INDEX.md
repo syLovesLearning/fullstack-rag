@@ -22,7 +22,7 @@
 | `backend/src/main.py` | `64/200` | lifespan, catch_exceptions_middleware, health | src.api, src.config, src.infra.http_client, src.infra.postgres | FastAPI 应用入口：托管 PostgreSQL 连接池、HTTPX 客户端与全局异常日志。 |
 | `backend/src/repositories/eval_repo.py` | `78/200` | EvalRepo | - | RAG 测试集与评测结果数据仓库。 |
 | `backend/src/repositories/rag_repo.py` | `159/200` | RagRepo | src.infra.tokenizer, src.repositories.rag_search_repo | RAG 文档与切片数据仓库（多路只读检索见 `rag_search_repo.RagSearchMixin`）。 |
-| `backend/src/repositories/rag_search_repo.py` | `177/200` | RagSearchMixin | src.infra.tokenizer | RAG 多路检索查询 Mixin：pgvector 向量 / tsvector BM25 / 独立法条通道 / 法条→案例关联。 |
+| `backend/src/repositories/rag_search_repo.py` | `183/200` | RagSearchMixin | src.infra.tokenizer | RAG 多路检索查询 Mixin：pgvector 向量 / tsvector BM25 / 独立法条通道 / 法条→案例关联。 |
 | `backend/src/repositories/user_repo.py` | `90/200` | UserRepo | - | 用户与权限数据仓库（支持角色、分组与 PBKDF2 密码校验）。 |
 | `backend/src/schemas/auth.py` | `35/200` | AuthContext, DevLoginRequest, RegisterRequest, LoginRequest, PasscodeLoginRequest | - | 鉴权上下文与登录注册请求模型。 |
 | `backend/src/schemas/compensation.py` | `28/200` | CompensationRequest, CompensationResult | - | 010 确定性赔偿试算 Schema（纯规则，不依赖 LLM / 数据库）。 |
@@ -116,6 +116,7 @@
 | `backend/tests/test_bm25_rerank_003.py` | `6` | 003 跨平台中文 BM25 加固 + 可选 Rerank 精排 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_fix_001_timeline_ttft.py` | `3` | fix-001 问诊时间线与首字延迟 — 不可篡改考卷（TC-01 ~ TC-03）。 |
 | `backend/tests/test_fix_002_order_and_cite_jump.py` | `3` | fix-002 对话置顶与引用角标下钻 — 不可篡改考卷（TC-01 ~ TC-03）。 |
+| `backend/tests/test_fix_003_law_match_and_ui.py` | `2` | fix-003 法条正文精确匹配与 UI 宽度 — 不可篡改考卷（TC-01 ~ TC-02）。 |
 | `backend/tests/test_law_graph_004.py` | `5` | 004 法条→案例关联图谱与裁判逻辑下钻 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_refactor_001a.py` | `6` | 001A 拆分超 200 行核心模块 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_repo_db.py` | `6` | 仓库层集成测试（使用独立 rag_db_test；PostgreSQL 不可用时自动跳过）。 |

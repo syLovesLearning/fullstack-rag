@@ -18,4 +18,4 @@
 | `010-labor-compensation-calculator.md` | Done（已完成前后端实现、`TC-01 ~ TC-06` 考卷落地、`verify.py` 全量回归与合入 `master`） | 010-labor-compensation-calculator |
 | `fix-001-qa-timeline-and-ttft.md` | Done（已完成开发、90 passed 回归、Review Approved 并合入 master） | fix-001-qa-timeline-and-ttft |
 | `fix-002-thread-order-and-citation-jump.md` | Done（4 轮 0 返工完成开发、`verify.py` 全绿、Review Approved 并合入 master） | fix-002-thread-order-and-citation-jump |
-| `fix-003-law-graph-exact-match-and-ui-width.md` | Approved（3 文件微单，允许施工） | fix-003-law-graph-exact-match-and-ui-width |
+| `fix-003-law-graph-exact-match-and-ui-width.md` | Done（2 轮熔断交回 Gemini 补全边界正则后通过，`verify.py` 全绿并合入 master） | fix-003-law-graph-exact-match-and-ui-width |

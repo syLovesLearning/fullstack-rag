@@ -44,3 +44,14 @@ description: >-
 
 1. **记录卡点**：若低端模型在本次施工中出现「反复报错、理解偏差、踩爆行数、命令失败」，或在其回传的「执行经过自述」中暴露出模糊点，在 [references/LESSONS.md](references/LESSONS.md) 追加 1 条记录（包含：**卡点现象 → 根因 → 下次拆单/提示词改进动作**）。
 2. **反哺模板**：若某类错误出现 2 次以上，直接把对应约束写回本 `SKILL.md` 第一/二节或 `docs/PITFALLS.md`。
+
+---
+
+## 四、大需求竖切微单与交接规约
+
+- **纵向竖切 4 类微单**：跨库表/前后端大需求（如 `012`、`014`）按纵向闭环拆为 `a`（Schema + 迁移 + Repo 契约）、`b`（Service + API 读写链路）、`c`（前端状态与组件接驳）、`d`（边界与隔离回归），单微单准入修改文件控制在 **3~6 个**。
+- **Architect/Editor 交接包**：`.agent-bus/handoff_summary.md` 必须明确给出：`准入修改文件清单（绝对路径）`、`只读参考文件`、`固定数据结构与接口契约`、`关联坑位摘录`。执行模型首轮并发读完清单内文件后再动手。
+- **可核验回执头**：`.agent-bus/execution_report.md` 顶部固定仅保留以下硬字段：
+  - `STATUS: PASS | ESCALATE_TO_LARGE_MODEL`
+  - `FAILED_GATES: []`（全绿为空，失败则列门禁标签）
+  - `CHANGED_FILES: [...]`

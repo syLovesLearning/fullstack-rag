@@ -115,7 +115,12 @@ def test_tc04_build_ok_and_all_sources_within_200_lines() -> None:
     )
     out = (build.stdout or "").strip()
     err = (build.stderr or "").strip()
-    assert build.returncode == 0, f"pnpm build 失败\nSTDOUT={out}\nSTDERR={err}"
+    assert build.returncode == 0, (
+        f"[FRONTEND_BUILD] 失败 | scope={FRONTEND}\n"
+        f"错因={err or out}\n"
+        f"修复指引=检查前端编译错误，严禁修改或放宽本测试绕过\n"
+        f"复检命令=pnpm build"
+    )
 
     offenders: list[str] = []
     for base, globs in ((FRONTEND_SRC, ("*.vue", "*.ts")), (BACKEND_SRC, ("*.py",))):
@@ -124,7 +129,14 @@ def test_tc04_build_ok_and_all_sources_within_200_lines() -> None:
                 n = _line_count(p)
                 if n > 200:
                     offenders.append(f"{p.relative_to(ROOT)}={n}")
-    assert not offenders, f"超 200 行红线文件: {offenders}"
+    assert not offenders, (
+        f"[LINE_LIMIT] 超 200 行红线 | files={offenders}\n"
+        f"修复指引=拆分子模块/子组件控制单文件 <=200 行，严禁修改本阈值或删注释绕过\n"
+        f"复检命令=pytest tests/test_006_frontend_line_guard.py -q"
+    )
 
     rwv = _line_count(FRONTEND_SRC / "views" / "RagWorkspaceView.vue")
-    assert rwv <= 200, f"RagWorkspaceView.vue 超红线: {rwv}"
+    assert rwv <= 200, (
+        f"[LINE_LIMIT] {FRONTEND_SRC / 'views' / 'RagWorkspaceView.vue'}={rwv} > 200\n"
+        f"修复指引=拆出子组件或样式，严禁修改本阈值绕过"
+    )
