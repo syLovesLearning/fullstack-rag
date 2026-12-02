@@ -7,6 +7,7 @@ from typing import Any
 
 from src.config import settings
 from src.schemas.rag import AskRequest, RetrieveResponse, TraceStep
+from src.services.case_card_service import build_case_cards, format_cards_for_prompt
 from src.services.rag_agent_helpers import format_pkulaw_hits
 from src.services.rag_context_builder import format_case_slots_prefix
 from src.services.rag_fusion import chunk_reference, format_citations
@@ -21,13 +22,22 @@ _SYSTEM_PROMPT = (
     "4. 实务注意点（举证要点或常见风险）"
 )
 
+_SYNTHESIS_PROMPT = (
+    "你是中国劳动法案例全景归纳助手。请基于下方结构化案例卡片与检索片段，输出条理清晰的案例+法条清单：\n"
+    "1. 按支持立场分组（偏劳动者 / 偏用人单位 / 部分支持 / 未判定）；\n"
+    "2. 每组逐条列出：案名、核心行为/事实、适用法条、具体判赔金额或判项；\n"
+    "3. 结尾总结共性裁判要点与实务提示；严禁编造卡片未提及的法条或金额，无法确定处标注「未载明」。"
+)
+
 
 def format_sse(event: str, data: Any) -> str:
     payload = json.dumps(data, ensure_ascii=False, default=str)
     return f"event: {event}\ndata: {payload}\n\n"
 
 
-def _build_messages(res: RetrieveResponse, question: str) -> list[dict[str, str]]:
+def _build_messages(
+    res: RetrieveResponse, question: str, answer_style: str = "standard"
+) -> list[dict[str, str]]:
     parts = [
         f"[{i + 1}] {chunk_reference(s)[0]}（{s.file_name} 片段#{s.chunk_index}）\n{s.context_text or s.content}"
         for i, s in enumerate(res.sources)
@@ -37,9 +47,15 @@ def _build_messages(res: RetrieveResponse, question: str) -> list[dict[str, str]
             meta = f"（{h.meta}）" if h.meta else ""
             parts.append(f"[MCP{i}] {h.title}{meta}（北大法宝 MCP 补查）\n{h.content}")
     slots_prefix = format_case_slots_prefix(res.case_slots)
+    if answer_style == "synthesis":
+        system = _SYNTHESIS_PROMPT
+        cards_prefix = format_cards_for_prompt(res.case_cards) + "\n\n" if res.case_cards else ""
+    else:
+        system = _SYSTEM_PROMPT
+        cards_prefix = ""
     return [
-        {"role": "system", "content": _SYSTEM_PROMPT},
-        {"role": "user", "content": f"{slots_prefix}参考片段：\n\n" + "\n\n---\n\n".join(parts) + f"\n\n用户问题：{question}"},
+        {"role": "system", "content": system},
+        {"role": "user", "content": f"{slots_prefix}{cards_prefix}参考片段：\n\n" + "\n\n---\n\n".join(parts) + f"\n\n用户问题：{question}"},
     ]
 
 
@@ -47,6 +63,8 @@ async def stream_ask(rag_service: RagService, payload: AskRequest) -> AsyncItera
     """执行检索并按 retrieval -> delta* -> done (或 error) 顺序输出 SSE 帧。"""
     try:
         res = await rag_service.retrieve(payload)
+        if payload.answer_style == "synthesis":
+            res.case_cards = await build_case_cards(rag_service._repo, res.sources, limit=12)
         yield format_sse("retrieval", res.model_dump(mode="json"))
 
         if res.refused:
@@ -88,7 +106,7 @@ async def stream_ask(rag_service: RagService, payload: AskRequest) -> AsyncItera
             "POST",
             f"{settings.llm_base_url.rstrip('/')}/chat/completions",
             headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-            json={"model": settings.llm_model, "temperature": 0.2, "stream": True, "messages": _build_messages(res, effective_q)},
+            json={"model": settings.llm_model, "temperature": 0.2, "stream": True, "messages": _build_messages(res, effective_q, payload.answer_style)},
             timeout=120.0,
         ) as resp:
             resp.raise_for_status()
