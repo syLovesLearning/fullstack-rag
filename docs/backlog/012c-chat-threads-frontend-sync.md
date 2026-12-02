@@ -1,6 +1,6 @@
 # 012c-chat-threads-frontend-sync
 
-- **状态**：Draft（待 `012b` 合入 `master` 后改为 `Approved` 施工）
+- **状态**：Approved（`012b` 已合入 `master`，允许 ZCode 立即施工）
 - **提出日期**：2026-12-02
 - **责任分工**：规约 / 考卷 / Review = Gemini ｜ 施工 / 单测 / `verify.py` = ZCode
 
