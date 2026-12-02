@@ -30,13 +30,21 @@ def _bm25_tsquery(raw: str) -> str:
     return " | ".join(terms)
 
 
+def _apply_groups(where: str, params: list[Any], user_groups: list[str] | None) -> str:
+    if user_groups is not None:
+        params.append(list(user_groups))
+        return where + " AND d.visibility_groups && %s::text[]"
+    return where
+
+
 class RagSearchMixin:
     """四路只读检索方法集合，依赖宿主类注入的 `self._pool`。"""
 
     _pool: AsyncConnectionPool
 
     async def search_vector(
-        self, query_vec: list[float], limit: int, doc_ids: list[UUID] | None = None
+        self, query_vec: list[float], limit: int, doc_ids: list[UUID] | None = None,
+        user_groups: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         vec_str = _vec_literal(query_vec)
         where = "WHERE d.status = 'READY'"
@@ -44,6 +52,7 @@ class RagSearchMixin:
         if doc_ids:
             where += " AND c.doc_id = ANY(%s)"
             params.append(doc_ids)
+        where = _apply_groups(where, params, user_groups)
         params.extend([vec_str, limit])
         sql = f"""
             SELECT c.id AS chunk_id, c.doc_id, d.file_name, c.chunk_index, c.content,
@@ -56,7 +65,8 @@ class RagSearchMixin:
             return [dict(r) for r in await cur.fetchall()]
 
     async def search_bm25(
-        self, bm25_tokens: str, limit: int, doc_ids: list[UUID] | None = None
+        self, bm25_tokens: str, limit: int, doc_ids: list[UUID] | None = None,
+        user_groups: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         tsquery = _bm25_tsquery(bm25_tokens)
         if not tsquery:
@@ -66,6 +76,7 @@ class RagSearchMixin:
         if doc_ids:
             where += " AND c.doc_id = ANY(%s)"
             params.append(doc_ids)
+        where = _apply_groups(where, params, user_groups)
         params.append(limit)
         sql = f"""
             WITH q AS (SELECT to_tsquery('simple', %s) AS query)
@@ -79,7 +90,8 @@ class RagSearchMixin:
             return [dict(r) for r in await cur.fetchall()]
 
     async def search_law_chunks(
-        self, query_vec: list[float] | None, bm25_tokens: str, limit: int = 3, doc_ids: list[UUID] | None = None
+        self, query_vec: list[float] | None, bm25_tokens: str, limit: int = 3,
+        doc_ids: list[UUID] | None = None, user_groups: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """独立法条召回通道：只在法条/司法解释文档中检索，避免被海量案例挤出 Top-K。"""
         where = f"WHERE d.status = 'READY' AND {_LAW_FILTER}"
@@ -87,6 +99,7 @@ class RagSearchMixin:
         if doc_ids:
             where += " AND c.doc_id = ANY(%s)"
             params.append(doc_ids)
+        where = _apply_groups(where, params, user_groups)
         if query_vec is not None:
             vec_str = _vec_literal(query_vec)
             sql = f"""
@@ -112,7 +125,8 @@ class RagSearchMixin:
             return [dict(r) for r in await cur.fetchall()]
 
     async def search_cases_by_articles(
-        self, patterns: list[str], limit: int, doc_ids: list[UUID] | None = None
+        self, patterns: list[str], limit: int, doc_ids: list[UUID] | None = None,
+        user_groups: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         if not patterns:
             return []
@@ -124,6 +138,7 @@ class RagSearchMixin:
         if doc_ids:
             where += " AND c.doc_id = ANY(%s)"
             params.append(doc_ids)
+        where = _apply_groups(where, params, user_groups)
         params.append(limit)
         sql = f"""
             SELECT DISTINCT ON (c.doc_id)

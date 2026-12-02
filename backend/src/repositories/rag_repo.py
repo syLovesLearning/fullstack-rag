@@ -38,15 +38,18 @@ class RagRepo(RagSearchMixin):
             return dict(row) if row else None
 
     async def create_document(
-        self, file_name: str, file_hash: str, file_size: int, owner_id: UUID | None
+        self, file_name: str, file_hash: str, file_size: int, owner_id: UUID | None,
+        visibility_groups: list[str] | None = None,
     ) -> dict[str, Any]:
         sql = f"""
-            INSERT INTO rag_documents (file_name, file_hash, file_size, status, owner_id)
-            VALUES (%s, %s, %s, 'PENDING', %s)
+            INSERT INTO rag_documents (file_name, file_hash, file_size, status, owner_id, visibility_groups)
+            VALUES (%s, %s, %s, 'PENDING', %s, %s)
             RETURNING {_DOC_COLS};
         """
         async with self._pool.connection() as conn, conn.cursor() as cur:
-            await cur.execute(sql, (file_name, file_hash, file_size, owner_id))
+            await cur.execute(
+                sql, (file_name, file_hash, file_size, owner_id, visibility_groups or ["public"])
+            )
             row = await cur.fetchone()
             assert row is not None
             return dict(row)
@@ -69,10 +72,14 @@ class RagRepo(RagSearchMixin):
                  party, favor_reason[:300], json.dumps(case_detail or {}, ensure_ascii=False), doc_id),
             )
 
-    async def list_documents(self) -> list[dict[str, Any]]:
-        sql = f"SELECT {_DOC_COLS} FROM rag_documents ORDER BY created_at DESC;"
+    async def list_documents(self, user_groups: list[str] | None = None) -> list[dict[str, Any]]:
+        if user_groups == []:
+            return []
+        where = "WHERE visibility_groups && %s::text[]" if user_groups is not None else ""
+        params: list[Any] = [list(user_groups)] if user_groups is not None else []
+        sql = f"SELECT {_DOC_COLS} FROM rag_documents {where} ORDER BY created_at DESC;"
         async with self._pool.connection() as conn, conn.cursor() as cur:
-            await cur.execute(sql)
+            await cur.execute(sql, params)
             return [dict(r) for r in await cur.fetchall()]
 
     async def list_chunks(self, doc_id: UUID, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
@@ -132,11 +139,17 @@ class RagRepo(RagSearchMixin):
             return cur.rowcount > 0
 
     async def list_documents_paged(
-        self, page: int = 1, page_size: int = 20, keyword: str = "", doc_type: str = "all"
+        self, page: int = 1, page_size: int = 20, keyword: str = "", doc_type: str = "all",
+        user_groups: list[str] | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         """005：知识库服务端分页查询，支持文件名关键词与法规/案例类型过滤。"""
+        if user_groups == []:
+            return [], 0
         clauses: list[str] = []
         params: list[Any] = []
+        if user_groups is not None:
+            clauses.append("visibility_groups && %s::text[]")
+            params.append(list(user_groups))
         kw = keyword.strip()
         if kw:
             clauses.append("file_name ILIKE %s")
