@@ -37,8 +37,8 @@ description: >-
    - 先改后端/纯函数并写好对应 `TC` 测试 → 立刻跑 `backend/.venv/Scripts/python.exe -m pytest tests/test_xxx.py -v`（Unix 用 `.venv/bin/pytest`）；
    - 再改前端文件 → 跑 `pnpm.cmd type-check`（Unix 用 `pnpm type-check`）。
    - **2 次重试熔断**：同一错误或同一文件连续修 2 次仍未通过，**立刻停机并在 `progress.log` 写 `BLOCKED`**，严禁盲目乱改无关文件。
-4. **最终统一门禁**：全部改完后只跑一条命令 **`python scripts/verify.py`**（自动覆盖全量 `pytest`、`type-check`、`build`、200 行红线、`API_SPEC` 防漂移和双索引刷新）。
-5. **打包与经过回传**：运行 **`python pack_review.py`**，除 `AGENTS.md` 要求的 4 项交付内容外，**必须附带第 5 项「执行经过自述」**（改了哪些文件、哪一步报过错/重试过几次、哪里觉得模糊），**严禁 `git push`**。
+4. **最终统一门禁**：全部改完后运行 **`python scripts/verify.py`** 并把完整输出保存至 `.agent-bus/verify.log`（自动覆盖全量 `pytest`、`type-check`、`build`、200 行红线、`API_SPEC` 防漂移和双索引刷新）。
+5. **打包与经过回传**：将本单修改摘要、报错重试经过及模糊点写入 `.agent-bus/execution_report.md`，再运行 **`python pack_review.py`**（自动将 `.agent-bus/*` 打入审稿包 `_review_meta/agent_bus/`），最后仅需贴出审稿 `.zip` 路径与大小，**严禁 `git push`**。
 
 ---
 

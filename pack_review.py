@@ -138,6 +138,11 @@ def main() -> int:
             zf.writestr(f"{root.name}/_review_meta/git_status.txt", git_status or "(clean)\n")
             zf.writestr(f"{root.name}/_review_meta/git_diff_stat.txt", git_stat or "(no unstaged diff)\n")
             zf.writestr(f"{root.name}/_review_meta/git_diff.patch", git_diff or "(empty)\n")
+            bus_dir = root / ".agent-bus"
+            if bus_dir.is_dir():
+                for bp in sorted(bus_dir.iterdir()):
+                    if bp.is_file() and bp.stat().st_size <= 512 * 1024:
+                        zf.write(bp, f"{root.name}/_review_meta/agent_bus/{bp.name}")
 
     print(f"[完成] mode={mode_tag} | 文件数={len(files)} | 输出={out_zip} ({out_zip.stat().st_size / 1024:.1f} KB)")
     return 0
