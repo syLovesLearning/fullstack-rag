@@ -89,4 +89,14 @@
 | `PUT` | `/api/v1/rag/eval/cases/{case_id}` | 可写角色 | 修改评测用例 |
 | `DELETE` | `/api/v1/rag/eval/cases/{case_id}` | 可写角色 | 删除评测用例 |
 | `POST` | `/api/v1/rag/eval/generate` | 可写角色 | 基于知识库切片自动生成测试题（规则提取或 LLM 出题） |
-| `POST` | `/api/v1/rag/eval/run` | 登录用户 | 批量运行评测集并返回整体命中率、逐题详情；`009 Draft` 规划新增可选 `?with_faithfulness=true` 参数校验 `[n]` 角标与法条忠实度并写回 `last_faithful` |
+| `POST` | `/api/v1/rag/eval/run` | 登录用户 | 批量运行评测集并返回整体命中率、逐题详情；支持 `?with_faithfulness=true` 参数校验 `[n]` 角标与法条忠实度并写回 `last_faithful` |
+
+## 6. 多轮会话线程持久化（`api/chat.py`，012 规划）
+
+| 方法 | 路径 | 权限 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/rag/threads` | 登录用户 | 列出当前用户最近 10 个会话线程（含最近 20 条消息，按 `user_id` 隔离） |
+| `POST` | `/api/v1/rag/threads` | 登录用户 | 新建会话线程 |
+| `GET` | `/api/v1/rag/threads/{thread_id}` | 登录用户 | 获取指定线程及消息（非本人返回 `404`） |
+| `POST` | `/api/v1/rag/threads/{thread_id}/messages` | 登录用户 | 向指定线程追加一轮问答记录（非本人返回 `404`） |
+| `DELETE` | `/api/v1/rag/threads/{thread_id}` | 登录用户 | 删除指定线程并级联清理消息（非本人返回 `404`） |

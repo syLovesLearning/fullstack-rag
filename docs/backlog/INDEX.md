@@ -16,6 +16,9 @@
 | `008-sse-streaming-and-context-evals.md` | Done（已完成 SSE 流式接口、前端流式消费、忠实度校验、`TC-01 ~ TC-04` 考卷落地与全量回归） | 008-sse-streaming-and-context-evals |
 | `009-agentic-ui-controls-and-faithfulness-evals.md` | Done（已完成前后端开发、考卷落地、`81 passed` 全量回归与全站 UI 实操验证） | 009-agentic-ui-controls-and-faithfulness-evals |
 | `010-labor-compensation-calculator.md` | Done（已完成前后端实现、`TC-01 ~ TC-06` 考卷落地、`verify.py` 全量回归与合入 `master`） | 010-labor-compensation-calculator |
+| `012a-chat-threads-schema-and-repo.md` | Approved（`012` 竖切第 1 单：数据表 + Schema + Repo + PG 单测，允许 ZCode 立即施工） | 012a-chat-threads-schema-and-repo |
+| `012b-chat-threads-api.md` | Draft（待 `012a` 合入 `master` 后改为 `Approved` 施工） | 012b-chat-threads-api |
+| `012c-chat-threads-frontend-sync.md` | Draft（待 `012b` 合入 `master` 后改为 `Approved` 施工） | 012c-chat-threads-frontend-sync |
 | `fix-001-qa-timeline-and-ttft.md` | Done（已完成开发、90 passed 回归、Review Approved 并合入 master） | fix-001-qa-timeline-and-ttft |
 | `fix-002-thread-order-and-citation-jump.md` | Done（4 轮 0 返工完成开发、`verify.py` 全绿、Review Approved 并合入 master） | fix-002-thread-order-and-citation-jump |
 | `fix-003-law-graph-exact-match-and-ui-width.md` | Done（2 轮熔断交回 Gemini 补全边界正则后通过，`verify.py` 全绿并合入 master） | fix-003-law-graph-exact-match-and-ui-width |
