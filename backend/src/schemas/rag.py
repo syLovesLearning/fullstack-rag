@@ -48,6 +48,8 @@ class AskRequest(BaseModel):
     enable_rerank: bool = False
     # 007：是否开启相邻切片扩窗（默认关闭）
     enable_context_window: bool = False
+    # 013a：回答风格（standard | synthesis 全景归纳）
+    answer_style: str = Field(default="standard")
 
 
 class SourceChunk(BaseModel):
@@ -64,6 +66,17 @@ class SourceChunk(BaseModel):
     linked_articles: list[str] = Field(default_factory=list)
     content: str
     context_text: str | None = None
+
+
+class CaseCard(BaseModel):
+    doc_id: UUID
+    file_name: str
+    card_type: str = "case"
+    favor_party: str = "unknown"
+    favor_reason: str = ""
+    citations: list[str] = Field(default_factory=list)
+    key_facts: list[str] = Field(default_factory=list)
+    outcomes: list[str] = Field(default_factory=list)
 
 
 class PkulawHit(BaseModel):
@@ -118,6 +131,8 @@ class RetrieveResponse(BaseModel):
     mcp_fallback_triggered: bool = False
     # 007：多轮累积案情槽位
     case_slots: dict[str, str] = Field(default_factory=dict)
+    # 013a：结构化案例/法条卡片（synthesis 时随 retrieval 帧推送）
+    case_cards: list[CaseCard] = Field(default_factory=list)
 
 
 class AskResponse(RetrieveResponse):

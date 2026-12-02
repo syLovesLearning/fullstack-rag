@@ -30,7 +30,8 @@
 | `backend/src/schemas/chat.py` | `41/200` | ChatMessageCreate, ChatMessageOut, ChatThreadCreate, ChatThreadOut | - | 012a 多轮会话持久化 Pydantic 模型（线程 / 消息）。 |
 | `backend/src/schemas/compensation.py` | `28/200` | CompensationRequest, CompensationResult | - | 010 确定性赔偿试算 Schema（纯规则，不依赖 LLM / 数据库）。 |
 | `backend/src/schemas/law_graph.py` | `47/200` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse | - | 004/005 法条→案例关联图谱与完整法条正文 Pydantic 模型。 |
-| `backend/src/schemas/rag.py` | `180/200` | DocumentOut, ChunkItem, AskRequest, SourceChunk, PkulawHit, McpFetchRequest, McpFetchResponse, TraceStep, RetrieveResponse, AskResponse, EvalCaseCreate, EvalCaseUpdate, EvalCaseOut, EvalGenerateRequest, McpRawPostRequest, PagedDocumentsOut | - | RAG 检索 Trace、双路混合检索、法条→案例关联增强与评测集模型。 |
+| `backend/src/schemas/rag.py` | `195/200` | DocumentOut, ChunkItem, AskRequest, SourceChunk, CaseCard, PkulawHit, McpFetchRequest, McpFetchResponse, TraceStep, RetrieveResponse, AskResponse, EvalCaseCreate, EvalCaseUpdate, EvalCaseOut, EvalGenerateRequest, McpRawPostRequest, PagedDocumentsOut | - | RAG 检索 Trace、双路混合检索、法条→案例关联增强与评测集模型。 |
+| `backend/src/services/case_card_service.py` | `91/200` | build_case_cards, format_cards_for_prompt | src.infra.law_linker, src.schemas.rag | 013a 结构化案例/法条卡片提取与 Prompt 格式化（纯内存聚合，无 IO 副作用）。 |
 | `backend/src/services/compensation_service.py` | `123/200` | parse_tenure_months, parse_salary_yuan, calc_n_years, estimate_compensation | src.schemas.compensation | 010 纯规则赔偿试算引擎：零 IO、零 LLM、零数据库，数字 100% 可预测可审计。 |
 | `backend/src/services/eval_service.py` | `165/200` | EvalService | src.config, src.infra.law_linker, src.repositories.eval_repo, src.repositories.rag_repo, src.schemas.rag, src.services.rag_service | 测试集自动生成（支持本地规则提取与 LLM 生成）及批量召回评测服务。 |
 | `backend/src/services/ingest_service.py` | `177/200` | IngestService | src.config, src.repositories.rag_repo | 基于 LlamaIndex 与 Markdown 标题结构的流式解析、切片与分批向量化入库服务。 |
@@ -39,7 +40,7 @@
 | `backend/src/services/rag_context_builder.py` | `95/200` | extract_case_slots, format_case_slots_prefix, expand_sources_window | src.schemas.rag | 007 上下文扩窗与多轮案情槽位提取服务。 |
 | `backend/src/services/rag_fusion.py` | `109/200` | chunk_reference, format_citations, fuse_rrf | src.infra.law_linker, src.schemas.rag | RAG 纯逻辑工具：引用标签提取、引用清单格式化与四路 RRF 融合。 |
 | `backend/src/services/rag_service.py` | `185/185` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_context_builder, src.services.rag_fusion, src.services.rerank_service | RAG 多路融合检索编排与 Trace 服务：融合见 rag_fusion，改写/拒答/MCP 兜底见 rag_agent_helpers，Rerank 精排见 rerank_service。 |
-| `backend/src/services/rag_stream_service.py` | `120/200` | format_sse, stream_ask | src.config, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_context_builder, src.services.rag_fusion, src.services.rag_service | 008 SSE 流式问答服务：先推送检索 Trace 与命中片段，再流式推送回答增量。 |
+| `backend/src/services/rag_stream_service.py` | `138/200` | format_sse, stream_ask | src.config, src.schemas.rag, src.services.case_card_service, src.services.rag_agent_helpers, src.services.rag_context_builder, src.services.rag_fusion, src.services.rag_service | 008 SSE 流式问答服务：先推送检索 Trace 与命中片段，再流式推送回答增量。 |
 | `backend/src/services/rerank_service.py` | `100/200` | apply_law_floor, RerankService | src.config, src.infra.law_linker, src.infra.tokenizer, src.schemas.rag | 003 可选 Rerank 精排层。 |
 
 ## 2. Registered HTTP Routes
@@ -120,6 +121,7 @@
 | `backend/tests/test_010_compensation.py` | `6` | 010 确定性劳动法赔偿试算器 — 不可篡改考卷（TC-01 ~ TC-06）。 |
 | `backend/tests/test_012a_chat_repo.py` | `3` | 012a 会话线程与消息持久化 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_012b_chat_api.py` | `3` | 012b 会话线程 REST 接口 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
+| `backend/tests/test_013a_case_cards_synthesis.py` | `3` | 013a 结构化案例/法条卡片与 synthesis 全景归纳 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_agentic_002.py` | `8` | 002 Agentic RAG — 不可篡改考卷（TC-01 ~ TC-06）。 |
 | `backend/tests/test_api_routes.py` | `9` | 接口冒烟测试：路由装配、鉴权、请求校验与响应结构（依赖注入 fake，不依赖数据库）。 |
 | `backend/tests/test_api_smoke.py` | `2` | RAG 双路检索（向量 + BM25 RRF）、Trace 与测试集接口冒烟测试。 |
