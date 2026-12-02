@@ -1,6 +1,6 @@
 # 012a-chat-threads-schema-and-repo
 
-- **状态**：Approved（`012` 竖切第 1 单：数据表 + Schema + Repo + PG 单测，允许 ZCode 立即施工）
+- **状态**：Done（5 轮 0 返工完成开发、`verify.py` 全绿、Review Approved 并合入 master）
 - **提出日期**：2026-12-02
 - **责任分工**：规约 / 考卷 / Review = Gemini ｜ 施工 / 单测 / `verify.py` = ZCode
 
