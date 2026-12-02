@@ -47,11 +47,13 @@ class RagService:
     async def retrieve(self, payload: AskRequest) -> RetrieveResponse:
         t_start = time.perf_counter()
         traces: list[TraceStep] = []
-        # 002：多轮指代改写（离线规则降级 / 真实 LLM），改写词驱动后续全部检索通道
+        # 002：多轮指代改写（离线规则降级 / 真实 LLM），改写词驱动后续全部检索通道（fix-001 真实计时）
+        t_rw = time.perf_counter()
         effective_query, rewritten = await rewrite_query(payload.question, payload.history, self._http)
+        rewrite_ms = int((time.perf_counter() - t_rw) * 1000)
         if rewritten:
             traces.append(TraceStep(
-                step="0_query_rewrite", title="多轮指代改写 (Query Rewrite)", elapsed_ms=0,
+                step="0_query_rewrite", title="多轮指代改写 (Query Rewrite)", elapsed_ms=rewrite_ms,
                 detail={"original": payload.question, "rewritten": effective_query},
             ))
         mode = payload.search_mode.lower().strip()

@@ -5,7 +5,7 @@ import type { RetrieveResponse, TraceStep } from './ragClient'
 export interface StreamAskHandlers {
   onRetrieval: (res: RetrieveResponse) => void
   onDelta: (chunk: string) => void
-  onDone: (info: { elapsed_ms: number; trace?: TraceStep }) => void
+  onDone: (info: { elapsed_ms: number; ttft_ms?: number | null; gen_ms?: number; trace?: TraceStep }) => void
   onError?: (msg: string) => void
 }
 
@@ -21,7 +21,12 @@ function dispatchSseBlock(block: string, handlers: StreamAskHandlers) {
   if (eventName === 'retrieval') handlers.onRetrieval(payload as unknown as RetrieveResponse)
   else if (eventName === 'delta') handlers.onDelta(String(payload.content ?? ''))
   else if (eventName === 'done') {
-    handlers.onDone({ elapsed_ms: Number(payload.elapsed_ms ?? 0), trace: payload.trace as TraceStep | undefined })
+    handlers.onDone({
+      elapsed_ms: Number(payload.elapsed_ms ?? 0),
+      ttft_ms: payload.ttft_ms == null ? null : Number(payload.ttft_ms),
+      gen_ms: payload.gen_ms == null ? undefined : Number(payload.gen_ms),
+      trace: payload.trace as TraceStep | undefined,
+    })
   } else if (eventName === 'error') {
     const msg = String(payload.message ?? '流式生成失败')
     if (handlers.onError) handlers.onError(msg)

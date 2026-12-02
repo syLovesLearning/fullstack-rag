@@ -18,6 +18,7 @@ export interface ChatRecord {
   pkulawSources: PkulawHit[]
   streaming?: boolean
   statusText?: string
+  ttftMs?: number | null
 }
 
 export interface ChatThread {

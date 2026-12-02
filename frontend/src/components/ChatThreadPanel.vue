@@ -14,6 +14,18 @@ function toggleTrace(id: string) {
   expandedTrace.value[id] = !expandedTrace.value[id]
 }
 
+// fix-001：紧凑时间线（改写 → 检索合计 → 首字延迟 → 总耗时）
+function timeline(msg: ChatRecord): string {
+  const parts: string[] = []
+  const rewrite = msg.traces.find((t) => t.step === '0_query_rewrite')
+  if (rewrite) parts.push(`改写 ${rewrite.elapsed_ms}ms`)
+  const recall = msg.traces.filter((t) => /^[1-5]/.test(t.step)).reduce((a, t) => a + (t.elapsed_ms || 0), 0)
+  if (recall) parts.push(`检索 ${recall}ms`)
+  if (msg.ttftMs != null) parts.push(`首字 ${msg.ttftMs}ms`)
+  parts.push(`总计 ${msg.elapsedMs}ms`)
+  return parts.join(' · ')
+}
+
 // v-html 输出的 .cite-pill 无法绑 Vue 事件，用事件委托捕获角标点击
 function onCiteClick(e: Event) {
   const el = (e.target as HTMLElement).closest('.cite-pill') as HTMLElement | null
@@ -39,6 +51,7 @@ function onCiteClick(e: Event) {
         </div>
         <div v-if="msg.answer" class="rich" v-html="renderRichText(msg.answer)" @click="onCiteClick"></div>
         <div v-if="msg.statusText && msg.answer && msg.streaming" class="stream-sub">{{ msg.statusText }}</div>
+        <div v-if="!msg.streaming && (msg.traces.length || msg.ttftMs != null)" class="timeline">{{ timeline(msg) }}</div>
         <TracePanel
           v-if="expandedTrace[msg.id]"
           :traces="msg.traces"
@@ -76,5 +89,6 @@ function onCiteClick(e: Event) {
 .spinner { width: 14px; height: 14px; border: 2px solid #bfdbfe; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
 .live-tag { font-style: normal; font-weight: 500; font-size: 10px; background: #dbeafe; color: var(--primary); padding: 1px 6px; border-radius: 999px; margin-left: 6px; }
 .stream-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.timeline { font-size: 10px; color: var(--muted); margin-top: 8px; letter-spacing: 0.2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>

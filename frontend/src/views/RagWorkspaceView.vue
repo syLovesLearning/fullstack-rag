@@ -99,9 +99,10 @@ async function runQuery(mode: 'retrieve' | 'ask') {
           sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; lastCaseSlots.value = res.case_slots || {}; highlightedIdx.value = null
         },
         onDelta: (chunk) => { patchRecord(rec.id, (m) => { m.answer += chunk; m.statusText = '正在流式生成…' }) },
-        onDone: ({ elapsed_ms, trace }) => {
+        onDone: ({ elapsed_ms, ttft_ms, trace }) => {
           patchRecord(rec.id, (m) => {
             m.streaming = false; m.statusText = ''; m.elapsedMs = elapsed_ms
+            if (ttft_ms !== undefined) m.ttftMs = ttft_ms
             if (trace) m.traces = [...m.traces, trace]
           }, true)
         },
