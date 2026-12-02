@@ -143,16 +143,22 @@ class RagSearchMixin:
     async def find_law_full_text(
         self, law_name: str, cn_article: str, num_article: str
     ) -> dict[str, Any] | None:
-        """005：按法名与条号反查知识库中已入库的完整实体法条切片，未入库返回 None。"""
+        """005/fix-003：按法名与条号反查完整法条切片；条号边界优先，隔离《…实施条例》。"""
+        exclude = ""
+        if "劳动合同法" in law_name and "实施条例" not in law_name:
+            exclude = "AND d.file_name NOT ILIKE '%%实施条例%%'"
         sql = f"""
             SELECT c.doc_id, d.file_name, c.chunk_index, c.content
             FROM rag_chunks c JOIN rag_documents d ON d.id = c.doc_id
             WHERE d.status = 'READY' AND {_LAW_FILTER}
               AND d.file_name ILIKE %s
               AND (c.content ILIKE %s OR c.content ILIKE %s)
-            ORDER BY c.chunk_index ASC LIMIT 1;
+              {exclude}
+            ORDER BY
+              CASE WHEN c.content ~ ('(^|\\n|\\s)' || '(' || %s || ')' || '(\\s|$|　)') THEN 0 ELSE 1 END,
+              c.chunk_index ASC LIMIT 1;
         """
-        params = (f"%{law_name}%", f"%{cn_article}%", f"%{num_article}%")
+        params = (f"%{law_name}%", f"%{cn_article}%", f"%{num_article}%", f"{cn_article}|{num_article}")
         async with self._pool.connection() as conn, conn.cursor() as cur:
             await cur.execute(sql, params)
             row = await cur.fetchone()
