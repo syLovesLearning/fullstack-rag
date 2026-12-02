@@ -7,6 +7,7 @@ import {
 import { streamAskQuestion } from '../api/ragStreamClient'
 import ChatThreadPanel from '../components/ChatThreadPanel.vue'
 import RetrievalComparePanel from '../components/RetrievalComparePanel.vue'
+import WorkspaceSidebar, { type NavKey } from '../components/WorkspaceSidebar.vue'
 import { useChatHistory } from '../composables/useChatHistory'
 
 const KnowledgeBaseView = defineAsyncComponent(() => import('../components/KnowledgeBaseView.vue'))
@@ -16,7 +17,6 @@ const ChunkInspector = defineAsyncComponent(() => import('../components/ChunkIns
 const EvalManager = defineAsyncComponent(() => import('../components/EvalManager.vue'))
 
 const props = defineProps<{ token: string }>()
-type NavKey = 'hit' | 'kb' | 'cases' | 'graph' | 'chunks' | 'eval'
 const NAV_ITEMS: { key: NavKey; title: string; desc: string }[] = [
   { key: 'hit', title: '双路问答 & Trace', desc: '多会话线程 + 引用下钻' },
   { key: 'kb', title: '本地知识库管理', desc: '分页检索 / 上传 / 限定范围' },
@@ -48,7 +48,7 @@ const sources = ref<SourceChunk[]>([])
 const pkulawSources = ref<PkulawHit[]>([])
 const highlightedIdx = ref<number | null>(null)
 
-const { threads, activeThreadId, activeThread, addRecord, buildHistoryPayload, createThread, switchThread, deleteThread, clearThreads } = useChatHistory()
+const { threads, activeThreadId, activeThread, addRecord, patchRecord, buildHistoryPayload, createThread, switchThread, deleteThread, clearThreads } = useChatHistory()
 
 async function refreshDocs() {
   try { docs.value = await listDocuments(props.token); docsLoaded.value = true } catch { /* ignore */ }
@@ -61,7 +61,12 @@ function citeSource(idx: number) { highlightedIdx.value = idx }
 async function runQuery(mode: 'retrieve' | 'ask') {
   const q = question.value.trim()
   if (!q || running.value) return
-  running.value = true; errMsg.value = ''
+  running.value = true; errMsg.value = ''; question.value = ''
+  const rec = addRecord({
+    mode, question: q, answer: '', metaInfo: '请求已发出…', elapsedMs: 0,
+    rewrittenQuery: null, refused: false, mcpFallback: false, traces: [], sources: [], pkulawSources: [],
+    streaming: true, statusText: mode === 'ask' ? '正在检索本地法条与案例，即将开始流式回答…' : '正在执行多路召回与 Trace 分析…',
+  })
   try {
     const payload = {
       question: q, top_k: topK.value, search_mode: searchMode.value,
@@ -73,35 +78,40 @@ async function runQuery(mode: 'retrieve' | 'ask') {
     }
     if (mode === 'retrieve') {
       const res: RetrieveResponse = await retrieveChunks(props.token, payload)
-      addRecord({
-        mode, question: q, answer: '', metaInfo: `模式: ${res.search_mode} · Provider: ${res.provider} · 总耗时 ${res.elapsed_ms} ms`,
-        elapsedMs: res.elapsed_ms, rewrittenQuery: res.rewritten_query ?? null,
-        refused: Boolean(res.refused), mcpFallback: Boolean(res.mcp_fallback_triggered),
-        traces: res.traces, sources: res.sources, pkulawSources: res.pkulaw_sources || [],
-      })
+      patchRecord(rec.id, (m) => {
+        m.metaInfo = `模式: ${res.search_mode} · Provider: ${res.provider} · 总耗时 ${res.elapsed_ms} ms`
+        m.elapsedMs = res.elapsed_ms; m.rewrittenQuery = res.rewritten_query ?? null
+        m.refused = Boolean(res.refused); m.mcpFallback = Boolean(res.mcp_fallback_triggered)
+        m.traces = res.traces; m.sources = res.sources; m.pkulawSources = res.pkulaw_sources || []
+        m.streaming = false; m.statusText = ''
+      }, true)
       sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; lastCaseSlots.value = res.case_slots || {}; highlightedIdx.value = null
     } else {
-      let rec: ReturnType<typeof addRecord> | null = null
       await streamAskQuestion(props.token, payload, {
         onRetrieval: (res) => {
-          rec = addRecord({
-            mode, question: q, answer: '', metaInfo: `模式: ${res.search_mode} · Provider: ${res.provider}`,
-            elapsedMs: res.elapsed_ms, rewrittenQuery: res.rewritten_query ?? null,
-            refused: Boolean(res.refused), mcpFallback: Boolean(res.mcp_fallback_triggered),
-            traces: res.traces, sources: res.sources, pkulawSources: res.pkulaw_sources || [],
-          })
+          patchRecord(rec.id, (m) => {
+            m.metaInfo = `模式: ${res.search_mode} · Provider: ${res.provider}`
+            m.elapsedMs = res.elapsed_ms; m.rewrittenQuery = res.rewritten_query ?? null
+            m.refused = Boolean(res.refused); m.mcpFallback = Boolean(res.mcp_fallback_triggered)
+            m.traces = res.traces; m.sources = res.sources; m.pkulawSources = res.pkulaw_sources || []
+            m.statusText = `已命中 ${res.sources.length} 条参考片段（检索耗时 ${res.elapsed_ms}ms），正在等待模型首字响应…`
+          }, true)
           sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; lastCaseSlots.value = res.case_slots || {}; highlightedIdx.value = null
         },
-        onDelta: (chunk) => { if (rec) rec.answer += chunk },
+        onDelta: (chunk) => { patchRecord(rec.id, (m) => { m.answer += chunk; m.statusText = '正在流式生成…' }) },
         onDone: ({ elapsed_ms, trace }) => {
-          if (!rec) return
-          rec.elapsedMs = elapsed_ms
-          if (trace) rec.traces = [...rec.traces, trace]
+          patchRecord(rec.id, (m) => {
+            m.streaming = false; m.statusText = ''; m.elapsedMs = elapsed_ms
+            if (trace) m.traces = [...m.traces, trace]
+          }, true)
         },
       })
     }
-  } catch (e) { errMsg.value = e instanceof Error ? e.message : '请求失败' }
-  finally { running.value = false }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '请求失败'
+    errMsg.value = msg
+    patchRecord(rec.id, (m) => { m.streaming = false; m.statusText = ''; if (!m.answer) m.answer = `请求失败：${msg}` }, true)
+  } finally { running.value = false }
 }
 
 watch(activeNav, (nav) => {
@@ -112,34 +122,11 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
 
 <template>
   <div class="shell">
-    <aside class="sidebar">
-      <nav class="nav-menu">
-        <button v-for="item in NAV_ITEMS" :key="item.key" class="nav-btn" :class="{ active: activeNav === item.key }" @click="activeNav = item.key">
-          <span class="nav-t">{{ item.title }}</span>
-          <span class="nav-d">{{ item.desc }}</span>
-        </button>
-      </nav>
-      <div class="scope-box" @click="activeNav = 'kb'">
-        <strong>检索范围限定</strong>
-        <span class="muted">{{ selectedDocIds.length ? `已勾选 ${selectedDocIds.length} 篇文档` : '全部已就绪文档（点此管理）' }}</span>
-      </div>
-      <div v-if="activeNav === 'hit'" class="hist-box">
-        <div class="hist-head">
-          <strong>会话线程 ({{ threads.length }}/10)</strong>
-          <button class="mini-btn" @click="createThread">＋ 新建</button>
-        </div>
-        <div class="hist-list">
-          <div v-for="t in threads" :key="t.id" class="hist-item" :class="{ active: activeThreadId === t.id }" @click="switchThread(t.id)">
-            <div class="h-q" :title="t.title">{{ t.title }}</div>
-            <div class="h-meta">
-              <span>{{ t.messages.length }} 轮 · {{ t.updatedAt }}</span>
-              <button class="del-btn" @click.stop="deleteThread(t.id)">删</button>
-            </div>
-          </div>
-        </div>
-        <button v-if="threads.some((t) => t.messages.length)" class="clear-btn" @click="clearThreads">清空全部会话</button>
-      </div>
-    </aside>
+    <WorkspaceSidebar
+      v-model:active-nav="activeNav" :nav-items="NAV_ITEMS" :selected-count="selectedDocIds.length"
+      :threads="threads" :active-thread-id="activeThreadId"
+      @create-thread="createThread" @switch-thread="switchThread" @delete-thread="deleteThread" @clear-threads="clearThreads"
+    />
     <main class="main-panel">
       <template v-if="activeNav === 'hit'">
         <div class="toolbar">
@@ -167,7 +154,7 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
           </div>
         </div>
         <p v-if="errMsg" class="err">{{ errMsg }}</p>
-        <ChatThreadPanel :messages="activeThread.messages" @cite="citeSource" />
+        <ChatThreadPanel :messages="activeThread.messages" :token="token" :case-slots="lastCaseSlots" @cite="citeSource" />
         <section class="cite-src">
           <div class="src-head">
             <strong>引用来源下钻</strong>
@@ -187,13 +174,12 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
 
 <style scoped>
 .shell { display: grid; grid-template-columns: 260px 1fr; gap: 14px; padding: 14px; max-width: 1600px; margin: 0 auto; align-items: start; }
-.sidebar, .nav-menu, .scope-box, .hist-box, .hist-list, .ask-box { display: flex; flex-direction: column; gap: 8px; }
-.nav-menu, .scope-box, .hist-box, .main-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
-.scope-box { cursor: pointer; font-size: 12px; } .scope-box:hover { border-color: var(--primary); } .main-panel { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 82vh; }
-.nav-btn { text-align: left; border: 1px solid transparent; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
-.nav-btn:hover { background: #f8fafc; } .nav-btn.active { background: var(--primary-soft); border-color: #bfdbfe; } .nav-t { font-size: 13px; font-weight: 600; color: var(--text); } .nav-btn.active .nav-t { color: var(--primary); } .nav-d, .muted { font-size: 11px; color: var(--muted); }
-.hist-head, .h-meta, .toolbar, .src-head, .slots-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; } .toolbar, .slots-bar { justify-content: flex-start; } .hist-list { max-height: 36vh; overflow-y: auto; }
-.hist-item { border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; } .hist-item.active { border-color: var(--primary); background: var(--primary-soft); } .h-q { font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.h-meta { font-size: 10px; color: var(--muted); } .del-btn { border: none; background: transparent; color: var(--err); cursor: pointer; font-size: 11px; padding: 0; } .sel, .num { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; } .num { width: 50px; } .chk { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
-.ask-box textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; } .mini-btn, .clear-btn { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 6px; font-size: 11px; padding: 2px 8px; cursor: pointer; } .clear-btn { color: var(--muted); margin-top: 4px; } .cite-src { border-top: 1px dashed var(--border); padding-top: 10px; } .src-head { justify-content: flex-start; margin-bottom: 8px; } .src-head strong { font-size: 13px; } .err { margin: 0; color: var(--err); font-size: 12px; } @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
+.ask-box { display: flex; flex-direction: column; gap: 8px; }
+.main-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 82vh; }
+.toolbar, .src-head, .slots-bar { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: wrap; }
+.sel, .num { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; } .num { width: 50px; }
+.chk, .muted { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.ask-box textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; }
+.cite-src { border-top: 1px dashed var(--border); padding-top: 10px; } .src-head { margin-bottom: 8px; } .src-head strong { font-size: 13px; }
+.err { margin: 0; color: var(--err); font-size: 12px; } @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
 </style>

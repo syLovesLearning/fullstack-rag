@@ -11,8 +11,10 @@ from src.api.deps import get_current_auth, get_rag_repo, require_writable
 from src.config import settings
 from src.repositories.rag_repo import RagRepo
 from src.schemas.auth import AuthContext
+from src.schemas.compensation import CompensationRequest, CompensationResult
 from src.schemas.law_graph import LawGraphResponse
 from src.schemas.rag import DocumentOut
+from src.services.compensation_service import estimate_compensation
 from src.services.law_graph_service import LawGraphService
 
 router = APIRouter(prefix="/api/v1/rag", tags=["rag-cases"])
@@ -56,6 +58,15 @@ def _normalize(obj: dict) -> tuple[list[str], list[str], str, str, dict]:
         "court_fee": str(obj.get("court_fee", "")).strip()[:80],
     }
     return [x["claim"] for x in claim_items], [x["outcome"] for x in claim_items if x["outcome"]], favor, str(obj.get("favor_reason", "")).strip()[:200], detail
+
+
+@router.post("/compensation/estimate", response_model=CompensationResult)
+async def estimate_compensation_endpoint(
+    payload: CompensationRequest,
+    _auth: AuthContext = Depends(get_current_auth),
+) -> CompensationResult:
+    """010：确定性赔偿试算（纯规则，不调用 LLM / 数据库）。"""
+    return estimate_compensation(payload)
 
 
 @router.get("/law-graph", response_model=LawGraphResponse)

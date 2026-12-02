@@ -159,8 +159,15 @@ flowchart LR
 - **对应模块**：`backend/src/services/rag_stream_service.py`、`backend/src/api/rag.py`、`backend/src/services/eval_service.py`、`frontend/src/api/ragStreamClient.ts`、`frontend/src/views/RagWorkspaceView.vue`。
 - **现状能力**：
   - 提供 `POST /api/v1/rag/ask/stream` SSE 接口，先秒推 `retrieval` 帧（含完整 Trace 与命中片段），再逐字推送 `delta` 增量，最后推送 `done`（含总耗时与生成 Trace）。
-  - 前端「RAG 问答」按钮接入 `streamAskQuestion()` 实现检索秒出与打字机流式输出。
+  - 前端「RAG 问答」按钮接入 `streamAskQuestion()` 实现检索秒出与打字机流式输出（发送即乐观上屏加载态，检索返回立即回显命中片段数与首包状态提示）。
   - `EvalService.check_faithfulness()` 支持校验回答中的 `[n]` 引用角标越界与实体法条幻觉。
+
+### FR-12：Agentic 控制台闭环与确定性劳动法赔偿试算器（009 / 010）
+
+- **对应模块**：`backend/src/schemas/compensation.py`、`backend/src/services/compensation_service.py`、`backend/src/api/cases.py`、`frontend/src/components/CompensationCard.vue`、`frontend/src/components/WorkspaceSidebar.vue`。
+- **现状能力**：
+  - 工作台工具栏完整透出 `相邻扩窗`、`低分阈值`、`MCP兜底` 控制及 `case_slots` 徽章，测试集支持持久化 `context_history` 与批量校验忠实度（`?with_faithfulness=true`）。
+  - 提供零 LLM 的纯规则赔偿试算引擎（`POST /api/v1/rag/compensation/estimate`）与前端联动试算卡片，自动回填 `case_slots` 并确定性核算 `N / N+1 / 2N`、未签劳动合同双倍差额及 3 倍社平封顶。
 
 ---
 

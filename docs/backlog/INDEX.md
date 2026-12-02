@@ -1,0 +1,18 @@
+# BACKLOG INDEX — 任务单与缺陷修订单总览（自动生成）
+
+> 勿手动编辑。运行 `python scripts/gen_code_index.py` 或 `python scripts/verify.py` 自动刷新。
+> 命名规范：新功能单 `0xx-kebab-name.md`；契约/跨模块缺陷单 `fix-0xx-short-name.md`。
+
+| 文件 | 状态 | 标题摘要 |
+| :--- | :--- | :--- |
+| `001-split-oversized-files-and-agentic-rag.md` | Done（已拆解为 `001a` 与 `002` 并全部合入） | 001-拆分超长文件与检索智能体化规划 |
+| `001a_split_oversized_files.md` | Done（已完成重构、考卷验证并合入 master） | 001A-拆分超 200 行核心模块（纯重构零行为变更） |
+| `002_agentic_rag_refusal_and_mcp.md` | Done（已施工、Review Approved 并收口） | 002-Agentic RAG：多轮指代改写、低分拒答护栏与自动 MCP 兜底 |
+| `003_bm25_cross_platform_and_rerank.md` | Done（已施工、Review Approved 并合入 master） | 003-跨平台中文 BM25 加固与可选 Rerank 精排层 |
+| `004_law_case_graph_view.md` | Done（已由 Gemini 完成编码、单测、200 行红线校验与增量包 `fullstack-rag-v2.zip` 交付） | 004-法条→案例关联图谱与裁判逻辑下钻页面 |
+| `005_trace_history_kb_paging_and_full_law.md` | Done（已完成前后端开发、考卷落地、200 行红线校验与 `fullstack-rag-v3.zip` 打包交付） | 005-全链路 Trace 诊断与会话历史、知识库分页懒加载及图谱完整法条正文 |
+| `006-multi-turn-chat-threads-and-rich-citations.md` | Done（已完成开发、全量测试与构建验证，合入 `master`） | 006-multi-turn-chat-threads-and-rich-citations |
+| `007-rag-adjacency-window-and-case-slots.md` | Done（已完成后端实现、`TC-01 ~ TC-05` 考卷落地、`rag_service.py <= 185` 行校验与全量回归） | 007-rag-adjacency-window-and-case-slots |
+| `008-sse-streaming-and-context-evals.md` | Done（已完成 SSE 流式接口、前端流式消费、忠实度校验、`TC-01 ~ TC-04` 考卷落地与全量回归） | 008-sse-streaming-and-context-evals |
+| `009-agentic-ui-controls-and-faithfulness-evals.md` | Done（已完成前后端开发、考卷落地、`81 passed` 全量回归与全站 UI 实操验证） | 009-agentic-ui-controls-and-faithfulness-evals |
+| `010-labor-compensation-calculator.md` | Done（已完成前后端实现、`TC-01 ~ TC-06` 考卷落地、`verify.py` 全量回归与合入 `master`） | 010-labor-compensation-calculator |

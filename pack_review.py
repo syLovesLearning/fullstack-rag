@@ -42,25 +42,40 @@ def _git_output(root: Path, args: list[str]) -> str:
     return res.stdout if res.returncode == 0 else ""
 
 
-def _collect_changed_files(root: Path) -> list[Path]:
+def _resolve_base_branch(root: Path, requested: str | None) -> str | None:
+    for cand in ([requested] if requested else ["master", "main"]):
+        res = subprocess.run(["git", "rev-parse", "--verify", cand], cwd=root, capture_output=True)
+        if res.returncode == 0:
+            head = _git_output(root, ["rev-parse", "HEAD"]).strip()
+            base = _git_output(root, ["rev-parse", cand]).strip()
+            return cand if head and base and head != base else None
+    return None
+
+
+def _collect_changed_files(root: Path, base_branch: str | None = None) -> list[Path]:
     status_out = _git_output(root, ["status", "--porcelain", "-uall"])
     files: list[Path] = []
     seen: set[Path] = set()
-    for line in status_out.splitlines():
-        if len(line) < 4:
-            continue
-        code = line[:2]
-        if "D" in code:
-            continue
-        raw_path = line[3:].strip()
-        if " -> " in raw_path:
-            raw_path = raw_path.split(" -> ", 1)[1].strip()
-        raw_path = raw_path.strip('"')
-        rel = Path(raw_path)
+
+    def _add(rel: Path) -> None:
         full = root / rel
         if full.is_file() and not _is_excluded(rel) and full not in seen:
             seen.add(full)
             files.append(full)
+
+    for line in status_out.splitlines():
+        if len(line) < 4 or "D" in line[:2]:
+            continue
+        raw_path = line[3:].strip()
+        if " -> " in raw_path:
+            raw_path = raw_path.split(" -> ", 1)[1].strip()
+        _add(Path(raw_path.strip('"')))
+
+    if base_branch:
+        committed = _git_output(root, ["diff", "--name-only", "--diff-filter=ACMR", f"{base_branch}...HEAD"])
+        for rel_str in committed.splitlines():
+            if rel_str.strip():
+                _add(Path(rel_str.strip()))
 
     # 附带核心约束与索引，方便审稿对齐
     for fixed in ("AGENTS.md", "docs/CODE_INDEX.md"):
@@ -93,6 +108,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="生成带 MMDD-HHMM 时间戳的轻量 Code Review 压缩包")
     parser.add_argument("--src", type=Path, default=Path(__file__).resolve().parent, help="项目根目录")
     parser.add_argument("--out-dir", type=Path, default=None, help="输出目录（默认放在项目父级目录）")
+    parser.add_argument("--base", type=str, default=None, help="分支对比基线（默认自动探测 master/main）")
     parser.add_argument("--full", action="store_true", help="打包完整项目（不含增量筛选）")
     args = parser.parse_args()
 
@@ -104,10 +120,15 @@ def main() -> int:
     mode_tag = "full" if args.full else "review"
     out_zip = out_dir / f"{root.name}-{mode_tag}-{ts}.zip"
 
-    files = _collect_all_files(root) if args.full else _collect_changed_files(root)
+    base_branch = _resolve_base_branch(root, args.base)
+    files = _collect_all_files(root) if args.full else _collect_changed_files(root, base_branch)
     git_status = _git_output(root, ["status", "--short"])
-    git_stat = _git_output(root, ["diff", "--stat"])
-    git_diff = _git_output(root, ["diff"])
+    branch_stat = _git_output(root, ["diff", "--stat", f"{base_branch}...HEAD"]) if base_branch else ""
+    work_stat = _git_output(root, ["diff", "--stat"])
+    git_stat = (f"=== {base_branch}...HEAD ===\n{branch_stat}\n" if branch_stat else "") + (f"=== working tree ===\n{work_stat}" if work_stat else "")
+    branch_diff = _git_output(root, ["diff", f"{base_branch}...HEAD"]) if base_branch else ""
+    work_diff = _git_output(root, ["diff"])
+    git_diff = (branch_diff + "\n" if branch_diff else "") + work_diff
 
     with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
         for fp in files:

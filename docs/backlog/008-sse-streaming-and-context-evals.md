@@ -30,3 +30,7 @@
 | TC-02 | 低分拒答流式短路 | 设 `min_score=0.95` 触发低分拒答后调用 `/ask/stream` | 不请求回答 LLM，`retrieval` 帧 `refused=true`，`delta` 帧返回拒答文案 |
 | TC-03 | 法条幻觉与角标越界检测 | 回答含未在 `sources` 出现的 `《劳动合同法》第99条` 或越界 `[9]` | `check_faithfulness` 返回 `faithfulness_ok is False` 且检出幻觉引用 |
 | TC-04 | 200 行红线 & 全量回归 | 扫描全仓文件行数并运行 `make test` 与 `pnpm build` | 全仓源码文件 `<= 200` 行，前后端构建与全量测试 100% 通过 |
+
+## 5. 后续 Bug Fix 修订（`07040da`）
+- **问题现象**：发送问题后气泡未立即上屏；`useChatHistory.addRecord()` 返回未代理原始对象导致 `onDelta` 流式吐字不触发 Vue 实时刷新，且检索返回到首字输出前缺少阶段反馈。
+- **修复内容**：`RagWorkspaceView.vue` 发送即乐观上屏并清空输入框；`useChatHistory.ts` 改为返回响应式代理并新增 `patchRecord()`；`ChatThreadPanel.vue` 展示旋转加载态、首包命中提示（`已命中 N 条参考片段…`）与 `流式生成中…` 标记；`api/rag.py` 为 `/ask/stream` 补充 `Cache-Control: no-cache` 与 `X-Accel-Buffering: no`。

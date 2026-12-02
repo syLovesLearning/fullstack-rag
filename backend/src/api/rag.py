@@ -195,4 +195,4 @@ async def ask_question(
 async def ask_question_stream(
     payload: AskRequest, _auth: AuthContext = Depends(get_current_auth), rag_service: RagService = Depends(get_rag_service),
 ) -> StreamingResponse:
-    return StreamingResponse(stream_ask(rag_service, payload), media_type="text/event-stream")
+    return StreamingResponse(stream_ask(rag_service, payload), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

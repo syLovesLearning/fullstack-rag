@@ -1,6 +1,6 @@
 # 010-labor-compensation-calculator
 
-- **状态**：Approved（允许 DeepSeek Flash / ZCode 立即施工）
+- **状态**：Done（已完成前后端实现、`TC-01 ~ TC-06` 考卷落地、`verify.py` 全量回归与合入 `master`）
 - **提出日期**：2026-12-01
 - **拆分说明**：原规划「方向 B」拆分为两个独立小单——**本单 `010` 仅实现确定性赔偿试算器（纯计算 + 独立接口 + 独立卡片，不改数据库）**；会话线程 PostgreSQL 持久化后置至 `011`。
 - **责任分工**：规约 / 考卷 / Code Review = Gemini ｜ 编码 / 单测 / 跑测 / `pack_review.py` 交付 = DeepSeek Flash / ZCode

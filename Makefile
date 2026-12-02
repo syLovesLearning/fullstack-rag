@@ -1,4 +1,4 @@
-.PHONY: dev prod test migrate
+.PHONY: dev prod test verify migrate
 
 dev:
 	python3 run.py
@@ -11,3 +11,6 @@ migrate:
 
 test:
 	cd backend && PYTHONPATH=. .venv/bin/pytest -q
+
+verify:
+	python3 scripts/verify.py

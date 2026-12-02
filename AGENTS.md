@@ -33,17 +33,17 @@
 
 ## 3. 四道硬门禁工作流
 
-1. **输入对齐（Read First）**
-   - 任何任务开始前，必须先读取当前仓库内的 `AGENTS.md`、`docs/PRD.md`、`docs/API_SPEC.md`、`docs/CODE_INDEX.md` 与 `docs/adr/`，禁止全仓盲扫。
+1. **输入对齐（Read First — 新 Agent 固定冷启动顺序）**
+   - 任何任务开始前，严格按顺序读取：`AGENTS.md` → `docs/CODE_INDEX.md`（结构/行数余量/路由/测试地图）→ `docs/PITFALLS.md`（隐性避坑账本）→ `docs/backlog/INDEX.md`（任务总表）→ 当前指定的任务单（及按需查阅 `docs/API_SPEC.md`、`docs/PRD.md`、`docs/adr/`），禁止全仓盲扫或通读全部历史 backlog。
 2. **契约与考卷先行（Contract & Test Spec Gate）**
-   - ZCode 只执行状态为 `Approved` 的 `docs/backlog/00x-*.md`。
+   - ZCode 只执行状态为 `Approved` 的 `docs/backlog/0xx-*.md` 或缺陷单 `docs/backlog/fix-0xx-*.md`。
    - 若施工中发现本地代码现状与 `backlog` 或 `API_SPEC.md` 矛盾，**必须立即停机并汇报 `Spec Conflict`（列出具体文件行号与差异）**，严禁自行脑补绕过。
 3. **考卷落地、强验证与轻量审稿打包（Verification & Review-Zip Gate）**
    - ZCode 必须把 `backlog` 中的 `TC-01 ~ TC-N` 逐条落成 `backend/tests/` 可执行测试。
    - **链路结尾强制动作**（作为工程交付的一部分，缺一不可）：
-     1. 运行 `make test` 确保全部测试通过；
-     2. 运行 `python scripts/gen_code_index.py` 刷新代码地图；
-     3. 运行 **`python pack_review.py`** 生成带 `MMDD-HHMM` 时间戳的轻量审稿 `.zip`（仅含变更/新增文件、任务单与 `git diff` 补丁，自动排除 `data/`、`.venv`、`node_modules`、`.env`；仅允许将该输出包写入父级目录，不得反向读取父级目录其他文件）。
+     1. 运行 `python scripts/verify.py`（跨平台一键执行全量测试、前端构建/类型检查、200 行红线扫描与 `CODE_INDEX.md` 刷新；Unix 下也可 `make test`）；
+     2. 运行 **`python pack_review.py`** 生成带 `MMDD-HHMM` 时间戳的轻量审稿 `.zip`（自动包含工作区及当前分支相对 `master` 的已提交变更与 `git diff` 补丁，排除 `data/`、`.venv`、`node_modules`、`.env`；仅允许将该输出包写入父级目录，不得反向读取父级目录其他文件）。
+   - **多 Agent 并行防冲突约定**：多分支并行施工时，施工分支仅修改业务代码与本单 `TC` 测试；`docs/PRD.md` 状态收口统一在合入 `master` 时由 Reviewer 处理。
    - **完工交付必须固定贴出以下 4 项内容**：
      1. 生成的 **`fullstack-rag-review-*.zip` 完整路径与文件大小**；
      2. **`git diff --stat`**（证明未越界修改无关文件）；
@@ -61,7 +61,10 @@
 - **原生异步 SQL**：数据库采用 `psycopg3` 异步连接池（`AsyncConnectionPool`）+ 原生 SQL + `pgvector`，严禁引入 ORM。
 - **防 OOM 与异步入库**：大文件上传必须 1MB 分块流式落盘 + 后台异步分批向量化，禁止在 HTTP 请求内同步阻塞。
 - **数据安全隔离**：法律语料目录 `data/` 禁止提交进公开 Git 仓库，也禁止打包进审稿 `.zip`。
-- **跨平台启停**：本地统一 `python run.py`（后端 `:8003`，前端 `:5177/rag/`）；测试统一 `make test`；代码地图统一 `python scripts/gen_code_index.py`；审稿打包统一 `python pack_review.py`（全量快照使用 `pack_zip.py`）。
+- **跨平台启停**：本地统一 `python run.py`（后端 `:8003`，前端 `:5177/rag/`）；测试统一 `python scripts/verify.py`（Unix 下也可 `make test`）；代码地图统一 `python scripts/gen_code_index.py`；审稿打包统一 `python pack_review.py`（全量快照使用 `pack_zip.py`）。
+- **Bug 修复规范（统一 `fix-` 单据化）**：
+  - 后续缺陷修复统一在 `docs/backlog/fix-0xx-<简述>.md` 立轻量修订单（写清现象与根因、允许修改文件、回归 `TC` 断言），状态标为 `Approved` 后施工；
+  - 若涉及 API 契约变更同步更新 `docs/API_SPEC.md`，发现新的隐性坑同步补 1~2 行进 `docs/PITFALLS.md`，修复结尾必跑 `python scripts/verify.py`（自动刷新 `docs/backlog/INDEX.md` 与 `docs/CODE_INDEX.md`）。
 
 ---
 
