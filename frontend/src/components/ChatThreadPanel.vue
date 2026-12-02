@@ -6,7 +6,7 @@ import CompensationCard from './CompensationCard.vue'
 import TracePanel from './TracePanel.vue'
 
 defineProps<{ messages: ChatRecord[]; token?: string; caseSlots?: Record<string, string> }>()
-const emit = defineEmits<{ (e: 'cite', idx: number): void }>()
+const emit = defineEmits<{ (e: 'cite', idx: number, msg: ChatRecord): void }>()
 
 const expandedTrace = ref<Record<string, boolean>>({})
 
@@ -27,17 +27,17 @@ function timeline(msg: ChatRecord): string {
 }
 
 // v-html 输出的 .cite-pill 无法绑 Vue 事件，用事件委托捕获角标点击
-function onCiteClick(e: Event) {
+function onCiteClick(e: Event, msg: ChatRecord) {
   const el = (e.target as HTMLElement).closest('.cite-pill') as HTMLElement | null
   const idx = el?.dataset.idx
-  if (idx) emit('cite', Number(idx))
+  if (idx) emit('cite', Number(idx), msg)
 }
 </script>
 
 <template>
   <div class="thread-panel">
     <div v-if="!messages.length" class="empty">当前会话暂无对话，输入问题开始咨询</div>
-    <div v-for="msg in [...messages].reverse()" :key="msg.id" class="turn">
+    <div v-for="msg in messages" :key="msg.id" class="turn">
       <div class="bubble user">
         <span class="role">你</span>
         <div class="q-text">{{ msg.question }}</div>
@@ -49,7 +49,7 @@ function onCiteClick(e: Event) {
           <span class="spinner"></span>
           <span>{{ msg.statusText || '正在检索知识库并准备回答...' }}</span>
         </div>
-        <div v-if="msg.answer" class="rich" v-html="renderRichText(msg.answer)" @click="onCiteClick"></div>
+        <div v-if="msg.answer" class="rich" v-html="renderRichText(msg.answer)" @click="onCiteClick($event, msg)"></div>
         <div v-if="msg.statusText && msg.answer && msg.streaming" class="stream-sub">{{ msg.statusText }}</div>
         <div v-if="!msg.streaming && (msg.traces.length || msg.ttftMs != null)" class="timeline">{{ timeline(msg) }}</div>
         <TracePanel

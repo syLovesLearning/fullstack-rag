@@ -14,7 +14,7 @@ defineProps<{
     <section class="col">
       <h3>本地双路融合命中 ({{ sources.length }})</h3>
       <div v-if="!sources.length" class="empty">本地知识库暂无命中切片</div>
-      <div v-for="(s, idx) in sources" :key="s.chunk_id" class="card" :class="{ hl: highlightedIdx === idx + 1 }">
+      <div v-for="(s, idx) in sources" :key="s.chunk_id" :id="'cite-card-' + (idx + 1)" class="card" :class="{ hl: highlightedIdx === idx + 1 }">
         <div class="head">
           <strong>[{{ idx + 1 }}] {{ s.file_name }} #{{ s.chunk_index }}</strong>
           <div class="badges">
