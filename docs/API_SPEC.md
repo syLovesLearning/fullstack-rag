@@ -59,10 +59,10 @@
 
 **内部加固（接口无变化）**：中文 BM25 入库 `tsv` 与查询 `tsquery` 统一经 `encode_bm25_tokens` 编码为纯 ASCII 词元，使 PostgreSQL `simple` 配置在 macOS / Windows / Linux 任意 libc locale 下命中一致（修复 macOS PG17 把汉字归类为 blank 致中文 0 命中）。存量切片用 `python backend/scripts/rebuild_bm25_tsv.py` 幂等回填。
 
-### 2.3 相邻切片扩窗与多轮案情槽位（backlog 007）
+### 2.3 相邻切片扩窗与多轮案情槽位（backlog 007 / 013）
 
-- **请求新增字段（`AskRequest`）**：`enable_context_window: bool = False`（开启后批量查询命中切片的前后相邻块，取前块末尾 220 字 + 当前块 + 后块开头 220 字写入 `SourceChunk.context_text`，不改写原 `content`）。
-- **响应新增字段**：`SourceChunk.context_text: string | null`；`RetrieveResponse.case_slots: dict[string, string]`（自动从 `history` 与 `question` 累积提取 `tenure`、`salary`、`termination_reason`、`evidence`，并在 `/ask` 注入 `[已确认案情背景]` Prompt 前缀）；`traces` 新增 `step="4.2_context_window"`。
+- **请求新增字段（`AskRequest`）**：`enable_context_window: bool = False`（开启后批量查询命中切片的前后相邻块，取前块末尾 220 字 + 当前块 + 后块开头 220 字写入 `SourceChunk.context_text`，不改写原 `content`）；`answer_style: string = "standard"`（`"standard"` 标准四段问答 | `"synthesis"` ima 级多案例全景归纳）。
+- **响应新增字段**：`SourceChunk.context_text: string | null`；`RetrieveResponse.case_slots: dict[string, string]`（自动从 `history` 与 `question` 累积提取 `tenure`、`salary`、`termination_reason`、`evidence`，并在 `/ask` 注入 `[已确认案情背景]` Prompt 前缀）；`RetrieveResponse.case_cards: CaseCard[]`（`answer_style="synthesis"` 时返回按 `doc_id` 去重聚合的结构化法条/案例卡片）；`traces` 新增 `step="4.2_context_window"`。
 
 ## 3. 北大法宝 MCP 接入（`api/rag.py`）
 

@@ -19,6 +19,8 @@
 | `012a-chat-threads-schema-and-repo.md` | Done（5 轮 0 返工完成开发、`verify.py` 全绿、Review Approved 并合入 master） | 012a-chat-threads-schema-and-repo |
 | `012b-chat-threads-api.md` | Done（4 轮 0 返工完成开发、`verify.py` 全绿、Review Approved 并合入 master） | 012b-chat-threads-api |
 | `012c-chat-threads-frontend-sync.md` | Approved（`012b` 已合入 `master`，允许 ZCode 立即施工） | 012c-chat-threads-frontend-sync |
+| `013a-ima-case-cards-and-synthesis.md` | Approved（`013` 竖切第 1 单：后端结构化案例/法条卡片提取 + `synthesis` 全景归纳流式生成，与 `012c`/`014a` 零文件重叠，允许 ZCode 立即施工） | 013a-ima-case-cards-and-synthesis |
+| `013b-ima-case-cards-ui.md` | Draft（待 `013a` 与 `012c` 合入 `master` 后改为 `Approved` 施工） | 013b-ima-case-cards-ui |
 | `014a-group-isolation-schema-and-repo.md` | Approved（`014` 竖切第 1 单：库表分组字段 + Repo 可见性过滤，与 `012c` 零文件重叠，允许 ZCode 立即施工） | 014a-group-isolation-schema-and-repo |
 | `014b-group-isolation-api-wiring.md` | Draft（待 `014a` 合入 `master` 后改为 `Approved` 施工） | 014b-group-isolation-api-wiring |
 | `fix-001-qa-timeline-and-ttft.md` | Done（已完成开发、90 passed 回归、Review Approved 并合入 master） | fix-001-qa-timeline-and-ttft |
