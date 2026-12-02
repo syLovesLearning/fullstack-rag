@@ -51,7 +51,7 @@ async function handleReextract(doc: RagDocument) {
       <button class="btn mini" @click="onRefresh">刷新列表</button>
     </div>
     <p v-if="errMsg" class="err">{{ errMsg }}</p>
-    <div class="tbl-scroll">
+    <div class="tbl-wrap">
       <table class="tbl">
         <thead><tr><th>案例文档</th><th>发起者 &amp; 胜败</th><th>诉求 → 事实 → 法条 → 判定结果</th><th>违法行为</th><th>周期 / 成本</th><th>操作</th></tr></thead>
         <tbody>
@@ -108,7 +108,7 @@ async function handleReextract(doc: RagDocument) {
 .inp { padding: 4px 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; width: 185px; }
 .pill { border: 1px solid var(--border); background: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; }
 .pill.active { background: var(--primary-soft); color: var(--primary); border-color: #93c5fd; font-weight: 600; }
-.tbl-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.tbl-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
 .tbl th, .tbl td { padding: 9px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .tbl th { background: #f8fafc; font-weight: 600; white-space: nowrap; }

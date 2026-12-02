@@ -186,7 +186,7 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
 .ask-box { display: flex; flex-direction: column; gap: 8px; }
 .main-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 82vh; }
 .toolbar, .src-head, .slots-bar { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: wrap; }
-.sel, .num { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; } .num { width: 50px; }
+.sel, .num { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; } .num { width: 64px; }
 .chk, .muted { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 .ask-box textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; }
 .cite-src { border-top: 1px dashed var(--border); padding-top: 10px; } .src-head { margin-bottom: 8px; } .src-head strong { font-size: 13px; }

@@ -1,6 +1,6 @@
 # fix-003-law-graph-exact-match-and-ui-width
 
-- **状态**：Approved（3 文件微单，允许施工）
+- **状态**：Done（2 轮熔断交回 Gemini 补全边界正则后通过，`verify.py` 全绿并合入 master）
 - **提出日期**：2026-12-02
 - **责任分工**：规约 / 考卷 / Review = Gemini ｜ 施工 / 单测 / `verify.py` = ZCode / DeepSeek Flash
 
