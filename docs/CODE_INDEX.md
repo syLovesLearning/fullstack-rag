@@ -109,6 +109,7 @@
 | `backend/tests/test_007_context_window_and_slots.py` | `6` | 007 相邻切片扩窗与多轮案情槽位 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_008_stream_and_faithfulness.py` | `4` | 008 SSE 流式问答与上下文忠实度评测 — 不可篡改考卷（TC-01 ~ TC-04）。 |
 | `backend/tests/test_009_agentic_ui_and_evals.py` | `5` | 009 前后端闭环与忠实度评测门禁 — 不可篡改考卷（TC-01 ~ TC-05）。 |
+| `backend/tests/test_010_compensation.py` | `6` | 010 确定性劳动法赔偿试算器 — 不可篡改考卷（TC-01 ~ TC-06）。 |
 | `backend/tests/test_agentic_002.py` | `8` | 002 Agentic RAG — 不可篡改考卷（TC-01 ~ TC-06）。 |
 | `backend/tests/test_api_routes.py` | `9` | 接口冒烟测试：路由装配、鉴权、请求校验与响应结构（依赖注入 fake，不依赖数据库）。 |
 | `backend/tests/test_api_smoke.py` | `2` | RAG 双路检索（向量 + BM25 RRF）、Trace 与测试集接口冒烟测试。 |

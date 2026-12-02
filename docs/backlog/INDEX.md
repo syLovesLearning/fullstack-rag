@@ -15,4 +15,4 @@
 | `007-rag-adjacency-window-and-case-slots.md` | Done（已完成后端实现、`TC-01 ~ TC-05` 考卷落地、`rag_service.py <= 185` 行校验与全量回归） | 007-rag-adjacency-window-and-case-slots |
 | `008-sse-streaming-and-context-evals.md` | Done（已完成 SSE 流式接口、前端流式消费、忠实度校验、`TC-01 ~ TC-04` 考卷落地与全量回归） | 008-sse-streaming-and-context-evals |
 | `009-agentic-ui-controls-and-faithfulness-evals.md` | Done（已完成前后端开发、考卷落地、`81 passed` 全量回归与全站 UI 实操验证） | 009-agentic-ui-controls-and-faithfulness-evals |
-| `010-labor-compensation-calculator.md` | Approved（允许 DeepSeek Flash / ZCode 立即施工） | 010-labor-compensation-calculator |
+| `010-labor-compensation-calculator.md` | Done（已完成前后端实现、`TC-01 ~ TC-06` 考卷落地、`verify.py` 全量回归与合入 `master`） | 010-labor-compensation-calculator |

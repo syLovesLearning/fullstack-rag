@@ -154,7 +154,7 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
           </div>
         </div>
         <p v-if="errMsg" class="err">{{ errMsg }}</p>
-        <ChatThreadPanel :messages="activeThread.messages" @cite="citeSource" />
+        <ChatThreadPanel :messages="activeThread.messages" :token="token" :case-slots="lastCaseSlots" @cite="citeSource" />
         <section class="cite-src">
           <div class="src-head">
             <strong>引用来源下钻</strong>

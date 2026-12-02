@@ -78,7 +78,7 @@
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/rag/documents/{doc_id}/reextract` | 可写角色 | 针对指定文书重新调用 LLM 抽取诉求-事实-法条-判项链、胜败倾向与诉讼成本并写回 `rag_documents` |
 | `GET` | `/api/v1/rag/law-graph` | 登录用户 | 聚合已就绪案例的实体法条锚点、完整法条正文（`full_text`/`source_file`/`source_chunk_index`）、胜败倾向分布及裁判逻辑链，返回 `LawGraphResponse` |
-| `POST` | `/api/v1/rag/compensation/estimate` | 登录用户 | `010 Draft` 规划新增：纯规则确定性试算劳动法 `N / N+1 / 2N` 经济补偿与赔偿金（支持 `case_slots` 与 3 倍社平封顶），返回 `CompensationResult` |
+| `POST` | `/api/v1/rag/compensation/estimate` | 登录用户 | 纯规则确定性试算劳动法 `N / N+1 / 2N` 经济补偿、未签合同双倍工资差额与 3 倍社平封顶（010），返回 `CompensationResult` |
 
 ## 5. 评测集与批量回归门禁（`api/eval.py`）
 
