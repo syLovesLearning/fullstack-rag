@@ -35,8 +35,8 @@
 | `backend/src/services/rag_agent_helpers.py` | `182/200` | rewrite_query, compute_max_relevance, should_refuse, format_pkulaw_hits, generate_answer, resolve_guard_and_pkulaw | src.config, src.schemas.rag, src.services.rag_context_builder, src.services.rag_fusion | 002 Agentic RAG 辅助逻辑：多轮指代改写、相关性归一、低分拒答与 MCP 命中格式化。 |
 | `backend/src/services/rag_context_builder.py` | `95/200` | extract_case_slots, format_case_slots_prefix, expand_sources_window | src.schemas.rag | 007 上下文扩窗与多轮案情槽位提取服务。 |
 | `backend/src/services/rag_fusion.py` | `109/200` | chunk_reference, format_citations, fuse_rrf | src.infra.law_linker, src.schemas.rag | RAG 纯逻辑工具：引用标签提取、引用清单格式化与四路 RRF 融合。 |
-| `backend/src/services/rag_service.py` | `183/185` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_context_builder, src.services.rag_fusion, src.services.rerank_service | RAG 多路融合检索编排与 Trace 服务：融合见 rag_fusion，改写/拒答/MCP 兜底见 rag_agent_helpers，Rerank 精排见 rerank_service。 |
-| `backend/src/services/rag_stream_service.py` | `117/200` | format_sse, stream_ask | src.config, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_context_builder, src.services.rag_fusion, src.services.rag_service | 008 SSE 流式问答服务：先推送检索 Trace 与命中片段，再流式推送回答增量。 |
+| `backend/src/services/rag_service.py` | `185/185` | RagService | src.config, src.infra.law_linker, src.infra.pkulaw_mcp, src.infra.tokenizer, src.repositories.rag_repo, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_context_builder, src.services.rag_fusion, src.services.rerank_service | RAG 多路融合检索编排与 Trace 服务：融合见 rag_fusion，改写/拒答/MCP 兜底见 rag_agent_helpers，Rerank 精排见 rerank_service。 |
+| `backend/src/services/rag_stream_service.py` | `120/200` | format_sse, stream_ask | src.config, src.schemas.rag, src.services.rag_agent_helpers, src.services.rag_context_builder, src.services.rag_fusion, src.services.rag_service | 008 SSE 流式问答服务：先推送检索 Trace 与命中片段，再流式推送回答增量。 |
 | `backend/src/services/rerank_service.py` | `100/200` | apply_law_floor, RerankService | src.config, src.infra.law_linker, src.infra.tokenizer, src.schemas.rag | 003 可选 Rerank 精排层。 |
 
 ## 2. Registered HTTP Routes
@@ -78,11 +78,11 @@
 | `frontend/src/api/compensationClient.ts` | `29/200` | CompensationRequest, CompensationResult, estimateCompensation |
 | `frontend/src/api/lawGraphClient.ts` | `51/200` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse, fetchLawGraph |
 | `frontend/src/api/ragClient.ts` | `191/200` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, PagedDocuments, listDocuments, listDocumentsPaged, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
-| `frontend/src/api/ragStreamClient.ts` | `59/200` | StreamAskHandlers, streamAskQuestion |
+| `frontend/src/api/ragStreamClient.ts` | `64/200` | StreamAskHandlers, streamAskQuestion |
 | `frontend/src/App.vue` | `66/200` | App |
 | `frontend/src/components/CasePostRunnerView.vue` | `175/200` | CasePostRunnerView |
 | `frontend/src/components/CaseTableView.vue` | `129/200` | CaseTableView |
-| `frontend/src/components/ChatThreadPanel.vue` | `80/200` | ChatThreadPanel |
+| `frontend/src/components/ChatThreadPanel.vue` | `94/200` | ChatThreadPanel |
 | `frontend/src/components/ChunkInspector.vue` | `70/200` | ChunkInspector |
 | `frontend/src/components/CompensationCard.vue` | `107/200` | CompensationCard |
 | `frontend/src/components/EvalManager.vue` | `163/200` | EvalManager |
@@ -94,11 +94,11 @@
 | `frontend/src/components/RetrievalComparePanel.vue` | `61/200` | RetrievalComparePanel |
 | `frontend/src/components/TracePanel.vue` | `94/200` | TracePanel |
 | `frontend/src/components/WorkspaceSidebar.vue` | `70/200` | WorkspaceSidebar |
-| `frontend/src/composables/useChatHistory.ts` | `150/200` | ChatRecord, ChatThread, useChatHistory |
+| `frontend/src/composables/useChatHistory.ts` | `151/200` | ChatRecord, ChatThread, useChatHistory |
 | `frontend/src/data/pkulawPresets.ts` | `52/200` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
 | `frontend/src/main.ts` | `5/200` | - |
 | `frontend/src/utils/richCitation.ts` | `28/200` | escapeHtml, renderRichText |
-| `frontend/src/views/RagWorkspaceView.vue` | `185/200` | RagWorkspaceView |
+| `frontend/src/views/RagWorkspaceView.vue` | `186/200` | RagWorkspaceView |
 
 ## 4. Automated Test Suite (`backend/tests/`)
 
@@ -114,6 +114,7 @@
 | `backend/tests/test_api_routes.py` | `9` | 接口冒烟测试：路由装配、鉴权、请求校验与响应结构（依赖注入 fake，不依赖数据库）。 |
 | `backend/tests/test_api_smoke.py` | `2` | RAG 双路检索（向量 + BM25 RRF）、Trace 与测试集接口冒烟测试。 |
 | `backend/tests/test_bm25_rerank_003.py` | `6` | 003 跨平台中文 BM25 加固 + 可选 Rerank 精排 — 不可篡改考卷（TC-01 ~ TC-05）。 |
+| `backend/tests/test_fix_001_timeline_ttft.py` | `3` | fix-001 问诊时间线与首字延迟 — 不可篡改考卷（TC-01 ~ TC-03）。 |
 | `backend/tests/test_law_graph_004.py` | `5` | 004 法条→案例关联图谱与裁判逻辑下钻 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_refactor_001a.py` | `6` | 001A 拆分超 200 行核心模块 — 不可篡改考卷（TC-01 ~ TC-05）。 |
 | `backend/tests/test_repo_db.py` | `6` | 仓库层集成测试（使用独立 rag_db_test；PostgreSQL 不可用时自动跳过）。 |

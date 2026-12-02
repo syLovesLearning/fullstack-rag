@@ -16,6 +16,6 @@
 | `008-sse-streaming-and-context-evals.md` | Done（已完成 SSE 流式接口、前端流式消费、忠实度校验、`TC-01 ~ TC-04` 考卷落地与全量回归） | 008-sse-streaming-and-context-evals |
 | `009-agentic-ui-controls-and-faithfulness-evals.md` | Done（已完成前后端开发、考卷落地、`81 passed` 全量回归与全站 UI 实操验证） | 009-agentic-ui-controls-and-faithfulness-evals |
 | `010-labor-compensation-calculator.md` | Done（已完成前后端实现、`TC-01 ~ TC-06` 考卷落地、`verify.py` 全量回归与合入 `master`） | 010-labor-compensation-calculator |
-| `fix-001-qa-timeline-and-ttft.md` | Approved（已按 `small-model-dev` 拆分为独立微单，允许施工） | fix-001-qa-timeline-and-ttft |
+| `fix-001-qa-timeline-and-ttft.md` | Done（已完成开发、90 passed 回归、Review Approved 并合入 master） | fix-001-qa-timeline-and-ttft |
 | `fix-002-thread-order-and-citation-jump.md` | Approved（纯前端 3 文件微单，允许施工） | fix-002-thread-order-and-citation-jump |
 | `fix-003-law-graph-exact-match-and-ui-width.md` | Approved（3 文件微单，允许施工） | fix-003-law-graph-exact-match-and-ui-width |

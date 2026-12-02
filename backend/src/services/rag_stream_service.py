@@ -55,12 +55,12 @@ async def stream_ask(rag_service: RagService, payload: AskRequest) -> AsyncItera
             tr = TraceStep(step="6_refuse", title="低分拒答（不调用回答模型）", elapsed_ms=0,
                            detail={"min_score": payload.min_score, "mcp_fallback_triggered": res.mcp_fallback_triggered})
             yield format_sse("delta", {"content": msg})
-            yield format_sse("done", {"elapsed_ms": res.elapsed_ms, "trace": tr.model_dump(mode="json")})
+            yield format_sse("done", {"elapsed_ms": res.elapsed_ms, "ttft_ms": None, "gen_ms": 0, "trace": tr.model_dump(mode="json")})
             return
 
         if not res.sources and not res.pkulaw_sources:
             yield format_sse("delta", {"content": "本地知识库暂未检索到相关文档片段，请先上传或入库。"})
-            yield format_sse("done", {"elapsed_ms": res.elapsed_ms})
+            yield format_sse("done", {"elapsed_ms": res.elapsed_ms, "ttft_ms": None, "gen_ms": 0})
             return
 
         use_llm = settings.llm_mode.lower() == "llm" and settings.llm_api_key and settings.llm_api_key != "your_api_key"
@@ -72,11 +72,12 @@ async def stream_ask(rag_service: RagService, payload: AskRequest) -> AsyncItera
             ans = f"【检索模式 {res.search_mode} · 耗时 {res.elapsed_ms}ms】\n\n" + note + format_citations(res.sources, limit=5)
             tr = TraceStep(step="6_llm_skip", title="生成阶段（纯检索模式 retrieve_only）", elapsed_ms=0, detail={"llm_mode": settings.llm_mode})
             yield format_sse("delta", {"content": ans})
-            yield format_sse("done", {"elapsed_ms": res.elapsed_ms, "trace": tr.model_dump(mode="json")})
+            yield format_sse("done", {"elapsed_ms": res.elapsed_ms, "ttft_ms": None, "gen_ms": 0, "trace": tr.model_dump(mode="json")})
             return
 
         t0 = time.perf_counter()
         total_chars = 0
+        ttft_ms: int | None = None
         if res.mcp_fallback_triggered and res.pkulaw_sources:
             prefix = "本地知识库相关性低于阈值，已自动触发北大法宝 MCP 补查。\n"
             total_chars += len(prefix)
@@ -104,14 +105,16 @@ async def stream_ask(rag_service: RagService, payload: AskRequest) -> AsyncItera
                 except Exception:
                     delta = ""
                 if delta:
+                    if ttft_ms is None:  # fix-001：首个非空增量即首字延迟
+                        ttft_ms = int((time.perf_counter() - t0) * 1000)
                     total_chars += len(delta)
                     yield format_sse("delta", {"content": delta})
 
         gen_ms = int((time.perf_counter() - t0) * 1000)
         tr = TraceStep(
             step="6_llm_generate", title=f"大模型流式生成 ({settings.llm_model})", elapsed_ms=gen_ms,
-            detail={"model": settings.llm_model, "context_chunks": len(res.sources), "answer_chars": total_chars},
+            detail={"model": settings.llm_model, "context_chunks": len(res.sources), "answer_chars": total_chars, "ttft_ms": ttft_ms},
         )
-        yield format_sse("done", {"elapsed_ms": res.elapsed_ms + gen_ms, "trace": tr.model_dump(mode="json")})
+        yield format_sse("done", {"elapsed_ms": res.elapsed_ms + gen_ms, "ttft_ms": ttft_ms, "gen_ms": gen_ms, "trace": tr.model_dump(mode="json")})
     except Exception as exc:  # noqa: BLE001
         yield format_sse("error", {"message": str(exc)})
