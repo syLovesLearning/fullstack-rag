@@ -28,17 +28,13 @@ description: >-
 
 ---
 
-## 二、Executor 固定施工流水线（给低端模型照做的 5 步）
+## 二、Executor 固定施工流水线（给低端模型照做的 4 步，严控轮次 `<= 7` 轮）
 
-1. **冷启动只读 4 个入口**：按顺序只读 `AGENTS.md` → `docs/CODE_INDEX.md` → `docs/PITFALLS.md` → 当前 `Approved` 任务单，**严禁全仓乱翻**。
-2. **动手前先看行数余量**：打开要改的文件前先核对 `CODE_INDEX.md` 里的行数，确保改完后仍 `<= 200` 行（`rag_service.py <= 185`）。
-3. **小步快跑 + 进度心跳（改一块测一块）**：
-   - 每完成一步（`READ_OK` / `BACKEND_OK` / `TEST_OK` / `FRONTEND_OK` / `VERIFY_OK` / `PACK_OK`），向 `.agent-bus/progress.log` 追加一行：`[HH:MM] <ticket> <STAGE> - <简述>`（该目录已 `.gitignore`，不污染 Git）；
-   - 先改后端/纯函数并写好对应 `TC` 测试 → 立刻跑 `backend/.venv/Scripts/python.exe -m pytest tests/test_xxx.py -v`（Unix 用 `.venv/bin/pytest`）；
-   - 再改前端文件 → 跑 `pnpm.cmd type-check`（Unix 用 `pnpm type-check`）。
-   - **2 次重试熔断**：同一错误或同一文件连续修 2 次仍未通过，**立刻停机并在 `progress.log` 写 `BLOCKED`**，严禁盲目乱改无关文件。
-4. **最终统一门禁**：全部改完后运行 **`python scripts/verify.py`** 并把完整输出保存至 `.agent-bus/verify.log`（自动覆盖全量 `pytest`、`type-check`、`build`、200 行红线、`API_SPEC` 防漂移和双索引刷新）。
-5. **打包与经过回传**：将本单修改摘要、报错重试经过及模糊点写入 `.agent-bus/execution_report.md`，再运行 **`python pack_review.py`**（自动将 `.agent-bus/*` 打入审稿包 `_review_meta/agent_bus/`），最后仅需贴出审稿 `.zip` 路径与大小，**严禁 `git push`**。
+1. **第 1 轮并发冷启动**：在**同一轮并发读取** `AGENTS.md`、`docs/CODE_INDEX.md`、`docs/PITFALLS.md` 与当前 `Approved` 任务单（若任务单已标注精确行号，可同步并发读目标源码文件），**严禁逐个串行读文件或全仓乱翻**。
+2. **第 2 轮并发改码 + 写考卷**：先核对 `CODE_INDEX.md` 行数余量（余量 `<= 5` 行禁加注释），随后在**同一轮尽量并发完成**目标文件修改与 `backend/tests/test_*.py` 编写（不单独调工具写 `progress.log`）。
+3. **第 3 轮一次门禁**：对于 `<= 3` 个文件的微单，直接运行 **`python scripts/verify.py > .agent-bus/verify.log 2>&1`**（内部已含 `pytest`、`type-check`、`build`、200 行红线、`API_SPEC` 防漂移和双索引刷新；不再重复单跑 `pytest`/`type-check`）。
+   - **2 次重试熔断**：同一错误连续修 2 次仍未通过，**立刻停机并在 `execution_report.md` 写 `BLOCKED`**，严禁乱改无关文件。
+4. **第 4 轮报告 + 打包**：写入 `.agent-bus/execution_report.md`（修改摘要、报错重试经过、模糊点、`TC` 结果），紧接着在同一轮运行 **`python pack_review.py`**，最后仅贴出 `.zip` 路径与大小，**严禁 `git push`**。
 
 ---
 

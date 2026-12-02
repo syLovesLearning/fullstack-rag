@@ -8,15 +8,17 @@
 1. **最新对话在最下面**：顶部是提问输入框，但 `ChatThreadPanel.vue` 使用 `[...messages].reverse()` 导致新回答排在页面最底端，交互割裂；
 2. **`[2][4]` 引用角标跳转不合理**：点击 `[n]` 只改了 `highlightedIdx`，既没有自动滚动到对应来源卡片，也没有切换为该轮历史消息自身的 `sources`。
 
-## 2. 精确契约与修改指南（纯前端，严守 `<= 200` 行）
-- **`frontend/src/components/ChatThreadPanel.vue`**：
-  - 将 `v-for="msg in [...messages].reverse()"` 改为 `v-for="msg in messages"`（`useChatHistory` 已是最新在前，直接置顶紧贴输入框）；
-  - `emit('cite', Number(idx), msg)`：点击 `.cite-pill` 时把当前轮次的 `msg: ChatRecord` 一并传出（`defineEmits<{ (e: 'cite', idx: number, msg: ChatRecord): void }>()`）。
-- **`frontend/src/components/RetrievalComparePanel.vue`**：
-  - 在本地融合命中卡片 `<div v-for="(s, idx) in sources" ...>` 上增加 `:id="'cite-card-' + (idx + 1)"`。
-- **`frontend/src/views/RagWorkspaceView.vue`**：
-  - 引入 `nextTick`（from `'vue'`）；
-  - `citeSource(idx: number, msg?: ChatRecord)`：若传入 `msg` 且 `msg.sources?.length`，将 `sources.value = msg.sources`、`pkulawSources.value = msg.pkulawSources || []`；设置 `highlightedIdx.value = idx`；随后 `void nextTick(() => document.getElementById(\`cite-card-${idx}\`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))`。
+## 2. 精确契约与修改指南（纯前端，严守 `<= 200` 行，已附精确行号锚点）
+- **`frontend/src/components/ChatThreadPanel.vue`（当前 94 行）**：
+  - `L9`：`defineEmits<{ (e: 'cite', idx: number, msg: ChatRecord): void }>()`；
+  - `L30-L34`：`onCiteClick(e: Event, msg: ChatRecord)` 中将 `msg` 一起 `emit('cite', Number(idx), msg)`；
+  - `L40`：将 `v-for="msg in [...messages].reverse()"` 改为 `v-for="msg in messages"`（最新紧贴顶部输入框）；
+  - `L52`：`@click="onCiteClick($event, msg)"`。
+- **`frontend/src/components/RetrievalComparePanel.vue`（当前 61 行）**：
+  - `L17`：在本地融合命中卡片 `<div v-for="(s, idx) in sources" ...>` 上增加 `:id="'cite-card-' + (idx + 1)"`。
+- **`frontend/src/views/RagWorkspaceView.vue`（当前 186 行）**：
+  - `L2`：引入 `nextTick`（`from 'vue'`）；
+  - `L59`：`citeSource(idx: number, msg?: ChatRecord)`：若传入 `msg` 且 `msg.sources?.length`，将 `sources.value = msg.sources`、`pkulawSources.value = msg.pkulawSources || []`；设置 `highlightedIdx.value = idx`；随后 `void nextTick(() => document.getElementById(\`cite-card-${idx}\`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))`。
 
 ## 3. 允许修改文件与红线
 - **允许新增**：`backend/tests/test_fix_002_order_and_cite_jump.py`（静态断言 + `pnpm type-check && pnpm build`）
@@ -28,4 +30,4 @@
 | :--- | :--- | :--- |
 | TC-01 | 最新对话置顶 | 检查 `ChatThreadPanel.vue` 不再对 `messages` 做 `.reverse()` 渲染 |
 | TC-02 | 来源卡片锚点与滚动 | `RetrievalComparePanel.vue` 含 `cite-card-` ID 绑定；`RagWorkspaceView.vue` `citeSource` 同步切换 `msg.sources` 并调用 `scrollIntoView` |
-| TC-03 | 回归与红线 | 运行 `python scripts/verify.py` 全部通过 |
+| TC-03 | 静态行数门禁（外部跑 `verify.py`） | pytest 内静态扫描 `frontend/src` 与 `backend/src` 行数（勿在 pytest 内递归调用 `verify.py`） | 全仓源码 `<= 200` 行，外部 `python scripts/verify.py` 全通过 |
