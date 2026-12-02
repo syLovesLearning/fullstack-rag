@@ -33,6 +33,7 @@ const selectedDocIds = ref<string[]>([])
 const inspectedDoc = ref<RagDocument | null>(null)
 const question = ref('')
 const searchMode = ref<'hybrid' | 'vector' | 'bm25'>('hybrid')
+const answerStyle = ref<'standard' | 'synthesis'>('standard')
 const topK = ref(5)
 const lawBoostWeight = ref(0.35)
 const enablePkulaw = ref(false)
@@ -81,6 +82,7 @@ async function runQuery(mode: 'retrieve' | 'ask') {
       doc_ids: selectedDocIds.value.length ? selectedDocIds.value : undefined,
       law_boost_weight: lawBoostWeight.value, enable_rerank: enableRerank.value,
       enable_context_window: enableContextWindow.value, min_score: minScore.value, auto_mcp_fallback: autoMcpFallback.value,
+      answer_style: answerStyle.value,
       enable_pkulaw: enablePkulaw.value, pkulaw_token: pkulawToken.value.trim() || undefined,
       history: buildHistoryPayload(),
     }
@@ -91,6 +93,7 @@ async function runQuery(mode: 'retrieve' | 'ask') {
         m.elapsedMs = res.elapsed_ms; m.rewrittenQuery = res.rewritten_query ?? null
         m.refused = Boolean(res.refused); m.mcpFallback = Boolean(res.mcp_fallback_triggered)
         m.traces = res.traces; m.sources = res.sources; m.pkulawSources = res.pkulaw_sources || []
+        m.caseCards = res.case_cards || []
         m.streaming = false; m.statusText = ''
       }, true)
       sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; lastCaseSlots.value = res.case_slots || {}; highlightedIdx.value = null
@@ -102,6 +105,7 @@ async function runQuery(mode: 'retrieve' | 'ask') {
             m.elapsedMs = res.elapsed_ms; m.rewrittenQuery = res.rewritten_query ?? null
             m.refused = Boolean(res.refused); m.mcpFallback = Boolean(res.mcp_fallback_triggered)
             m.traces = res.traces; m.sources = res.sources; m.pkulawSources = res.pkulaw_sources || []
+            m.caseCards = res.case_cards || []
             m.statusText = `已命中 ${res.sources.length} 条参考片段（检索耗时 ${res.elapsed_ms}ms），正在等待模型首字响应…`
           }, true)
           sources.value = res.sources; pkulawSources.value = res.pkulaw_sources || []; lastCaseSlots.value = res.case_slots || {}; highlightedIdx.value = null
@@ -144,6 +148,7 @@ onMounted(() => { void fetchPkulawStatus(props.token).catch(() => {}) })
             <option value="vector">仅向量召回</option>
             <option value="bm25">仅关键词召回</option>
           </select>
+          <select v-model="answerStyle" class="sel" title="回答风格"><option value="standard">标准问答</option><option value="synthesis">全景归纳</option></select>
           <label class="chk">Top-K <input v-model.number="topK" type="number" min="1" max="20" class="num" /></label>
           <label class="chk">法条权重 <input v-model.number="lawBoostWeight" type="number" min="0" max="2" step="0.05" class="num" /></label>
           <label class="chk"><input v-model="enableRerank" type="checkbox" /> Rerank</label>
