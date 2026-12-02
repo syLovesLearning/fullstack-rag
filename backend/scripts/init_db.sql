@@ -83,3 +83,33 @@ ALTER TABLE rag_eval_cases ADD COLUMN IF NOT EXISTS last_faithful BOOLEAN;
 ALTER TABLE rag_eval_cases ADD COLUMN IF NOT EXISTS last_faithfulness_detail JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_rag_eval_cases_created ON rag_eval_cases (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_threads (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title       TEXT NOT NULL DEFAULT '新会话',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_threads_user ON chat_threads (user_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    thread_id        UUID NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+    mode             TEXT NOT NULL DEFAULT 'ask',
+    question         TEXT NOT NULL,
+    answer           TEXT NOT NULL DEFAULT '',
+    meta_info        TEXT NOT NULL DEFAULT '',
+    elapsed_ms       INTEGER NOT NULL DEFAULT 0,
+    ttft_ms          INTEGER,
+    rewritten_query  TEXT,
+    refused          BOOLEAN NOT NULL DEFAULT FALSE,
+    mcp_fallback     BOOLEAN NOT NULL DEFAULT FALSE,
+    traces           JSONB NOT NULL DEFAULT '[]'::jsonb,
+    sources          JSONB NOT NULL DEFAULT '[]'::jsonb,
+    pkulaw_sources   JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages (thread_id, created_at DESC);
