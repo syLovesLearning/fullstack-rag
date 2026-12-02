@@ -1,6 +1,6 @@
 # 012b-chat-threads-api
 
-- **状态**：Draft（待 `012a` 合入 `master` 后改为 `Approved` 施工）
+- **状态**：Approved（`012a` 已合入 `master`，允许 ZCode 新会话立即施工）
 - **提出日期**：2026-12-02
 - **责任分工**：规约 / 考卷 / Review = Gemini ｜ 施工 / 单测 / `verify.py` = ZCode
 
@@ -9,13 +9,13 @@
 
 ## 2. 精确契约
 - **新建 `backend/src/api/chat.py`**（`<= 100` 行，`APIRouter(prefix="/api/v1/rag/threads", tags=["rag-threads"])`）：
-  - `GET ""` -> `list[ChatThreadOut]`（`get_current_auth`）
-  - `POST ""` -> `ChatThreadOut`（`get_current_auth`）
-  - `GET "/{thread_id}"` -> `ChatThreadOut`（不存在或非本人 404）
-  - `POST "/{thread_id}/messages"` -> `ChatMessageOut`（不存在或非本人 404）
-  - `DELETE "/{thread_id}"` -> `{"deleted": True}`（不存在或非本人 404）
-- **`backend/src/api/deps.py`**：新增 `get_chat_repo(request: Request) -> ChatRepo`。
-- **`backend/src/main.py`**：引入 `chat` 并挂载 `app.include_router(chat.router)`。
+  - `GET ""` -> `list[ChatThreadOut]`（`get_current_auth`，调用 `repo.list_threads(auth.user_id)`）
+  - `POST ""` -> `ChatThreadOut`（`get_current_auth`，调用 `repo.create_thread(auth.user_id, payload.title)`）
+  - `GET "/{thread_id}"` -> `ChatThreadOut`（调用 `repo.get_thread(thread_id, auth.user_id)`，返回 `None` 抛 `404`）
+  - `POST "/{thread_id}/messages"` -> `ChatMessageOut`（调用 `repo.add_message(thread_id, auth.user_id, payload.model_dump())`，返回 `None` 抛 `404`）
+  - `DELETE "/{thread_id}"` -> `{"deleted": True}`（调用 `repo.delete_thread(thread_id, auth.user_id)`，返回 `False` 抛 `404`）
+- **`backend/src/api/deps.py`**（`L13-L16` 引入 `ChatRepo`，`L44-L46` 后新增 `get_chat_repo(request: Request) -> ChatRepo`）。
+- **`backend/src/main.py`**（`L11` 引入 `chat`，`L59` 后挂载 `app.include_router(chat.router)`）。
 
 ## 3. 允许修改文件与红线
 - **允许新增**：`backend/src/api/chat.py`、`backend/tests/test_012b_chat_api.py`
