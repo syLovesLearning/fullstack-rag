@@ -12,5 +12,6 @@ yarn.lock
 release/
 logs/
 data/
+.agent-bus/
 migrate_from_mac.py
 .DS_Store

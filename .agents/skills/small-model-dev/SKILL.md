@@ -32,11 +32,13 @@ description: >-
 
 1. **冷启动只读 4 个入口**：按顺序只读 `AGENTS.md` → `docs/CODE_INDEX.md` → `docs/PITFALLS.md` → 当前 `Approved` 任务单，**严禁全仓乱翻**。
 2. **动手前先看行数余量**：打开要改的文件前先核对 `CODE_INDEX.md` 里的行数，确保改完后仍 `<= 200` 行（`rag_service.py <= 185`）。
-3. **小步快跑（改一块测一块）**：
+3. **小步快跑 + 进度心跳（改一块测一块）**：
+   - 每完成一步（`READ_OK` / `BACKEND_OK` / `TEST_OK` / `FRONTEND_OK` / `VERIFY_OK` / `PACK_OK`），向 `.agent-bus/progress.log` 追加一行：`[HH:MM] <ticket> <STAGE> - <简述>`（该目录已 `.gitignore`，不污染 Git）；
    - 先改后端/纯函数并写好对应 `TC` 测试 → 立刻跑 `backend/.venv/Scripts/python.exe -m pytest tests/test_xxx.py -v`（Unix 用 `.venv/bin/pytest`）；
    - 再改前端文件 → 跑 `pnpm.cmd type-check`（Unix 用 `pnpm type-check`）。
+   - **2 次重试熔断**：同一错误或同一文件连续修 2 次仍未通过，**立刻停机并在 `progress.log` 写 `BLOCKED`**，严禁盲目乱改无关文件。
 4. **最终统一门禁**：全部改完后只跑一条命令 **`python scripts/verify.py`**（自动覆盖全量 `pytest`、`type-check`、`build`、200 行红线、`API_SPEC` 防漂移和双索引刷新）。
-5. **打包交付**：运行 **`python pack_review.py`**，按 `AGENTS.md` 贴出 4 项交付内容，**严禁 `git push`**。
+5. **打包与经过回传**：运行 **`python pack_review.py`**，除 `AGENTS.md` 要求的 4 项交付内容外，**必须附带第 5 项「执行经过自述」**（改了哪些文件、哪一步报过错/重试过几次、哪里觉得模糊），**严禁 `git push`**。
 
 ---
 
@@ -44,5 +46,5 @@ description: >-
 
 本技能不是静态文档，每次任务验收（无论成功还是返工）后执行：
 
-1. **记录卡点**：若低端模型在本次施工中出现「反复报错、理解偏差、踩爆行数、命令失败」，在 [references/LESSONS.md](references/LESSONS.md) 追加 1 条记录（包含：**卡点现象 → 根因 → 下次拆单/提示词改进动作**）。
+1. **记录卡点**：若低端模型在本次施工中出现「反复报错、理解偏差、踩爆行数、命令失败」，或在其回传的「执行经过自述」中暴露出模糊点，在 [references/LESSONS.md](references/LESSONS.md) 追加 1 条记录（包含：**卡点现象 → 根因 → 下次拆单/提示词改进动作**）。
 2. **反哺模板**：若某类错误出现 2 次以上，直接把对应约束写回本 `SKILL.md` 第一/二节或 `docs/PITFALLS.md`。
