@@ -54,9 +54,12 @@ def main() -> int:
     cli_log = bus_dir / "zcode_cli.log"
 
     print(f"[run_zcode] 启动 ZCode CLI 执行 {ticket_path.name} (timeout={args.timeout}s)...")
+    env = {**os.environ}
+    env.setdefault("ZCODE_BUILTIN_PROVIDER_CONFIG_FILE", r"D:\Program Files\ZCode\resources\config\provider\zcode-builtin.json")
+    env.setdefault("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE", str(Path.home() / ".zcode" / "v2" / "provider_config.json"))
     proc = subprocess.run(
         ["node", str(zcode_cjs), "-p", prompt, "--cwd", str(ROOT), "--mode", "yolo", "--no-color"],
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=args.timeout,
+        cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=args.timeout,
     )
     cli_log.write_text((proc.stdout or "") + "\n=== STDERR ===\n" + (proc.stderr or ""), encoding="utf-8")
     print(f"[run_zcode] ZCode exit_code={proc.returncode} | 日志={cli_log}")
