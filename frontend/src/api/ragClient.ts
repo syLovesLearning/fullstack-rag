@@ -71,6 +71,11 @@ export interface PkulawHit {
   citation?: string
 }
 
+export interface CaseCard {
+  doc_id: string; file_name: string; card_type: 'case' | 'law'; favor_party: string
+  favor_reason: string; citations: string[]; key_facts: string[]; outcomes: string[]
+}
+
 export interface RetrieveResponse {
   query: string
   search_mode: string
@@ -79,6 +84,7 @@ export interface RetrieveResponse {
   traces: TraceStep[]
   sources: SourceChunk[]
   pkulaw_sources: PkulawHit[]
+  case_cards?: CaseCard[]
   rewritten_query?: string | null
   refused?: boolean
   mcp_fallback_triggered?: boolean

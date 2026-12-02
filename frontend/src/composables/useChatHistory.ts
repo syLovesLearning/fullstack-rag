@@ -1,7 +1,7 @@
 // 多会话线程历史状态（006）：把旧版扁平历史升级为 ChatThread 线程模型，支持新建/切换/删除/迁移。
 // 012c：可选 token 接入后端线程同步；无 token（含 Node 单测）时保持纯 localStorage 行为 100% 兼容。
 import { computed, ref } from 'vue'
-import type { PkulawHit, SourceChunk, TraceStep } from '../api/ragClient'
+import type { CaseCard, PkulawHit, SourceChunk, TraceStep } from '../api/ragClient'
 import {
   appendThreadMessageApi, createThreadApi, deleteThreadApi, listThreads, type ChatThreadDto,
 } from '../api/chatClient.ts'
@@ -20,6 +20,7 @@ export interface ChatRecord {
   traces: TraceStep[]
   sources: SourceChunk[]
   pkulawSources: PkulawHit[]
+  caseCards?: CaseCard[]
   streaming?: boolean
   statusText?: string
   ttftMs?: number | null

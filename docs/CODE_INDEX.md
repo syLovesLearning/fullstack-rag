@@ -88,12 +88,13 @@
 | `frontend/src/api/client.ts` | `75/200` | UserInfo, AuthResponse, apiUrl, apiRequest, fetchAuthMode, devLogin, passcodeLogin, loginUser, registerUser, fetchMe |
 | `frontend/src/api/compensationClient.ts` | `29/200` | CompensationRequest, CompensationResult, estimateCompensation |
 | `frontend/src/api/lawGraphClient.ts` | `51/200` | FavorStats, LawNode, CaseNode, LawCaseEdge, LawGraphResponse, fetchLawGraph |
-| `frontend/src/api/ragClient.ts` | `191/200` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, PagedDocuments, listDocuments, listDocumentsPaged, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
+| `frontend/src/api/ragClient.ts` | `197/200` | ClaimItem, CaseDetail, RagDocument, ChunkItem, TraceStep, SourceChunk, PkulawHit, CaseCard, RetrieveResponse, AskResponse, EvalCase, fetchPkulawStatus, PagedDocuments, listDocuments, listDocumentsPaged, listDocumentChunks, deleteDocument, uploadDocument, retrieveChunks, askQuestion, listEvalCases, createEvalCase, updateEvalCase, deleteEvalCase, generateEvalCases, runEvalSuite, McpFetchResponse, fetchMcpData, postMcpRaw, reextractDocument |
 | `frontend/src/api/ragStreamClient.ts` | `64/200` | StreamAskHandlers, streamAskQuestion |
 | `frontend/src/App.vue` | `66/200` | App |
+| `frontend/src/components/CaseCardsPanel.vue` | `82/200` | CaseCardsPanel |
 | `frontend/src/components/CasePostRunnerView.vue` | `175/200` | CasePostRunnerView |
 | `frontend/src/components/CaseTableView.vue` | `129/200` | CaseTableView |
-| `frontend/src/components/ChatThreadPanel.vue` | `94/200` | ChatThreadPanel |
+| `frontend/src/components/ChatThreadPanel.vue` | `96/200` | ChatThreadPanel |
 | `frontend/src/components/ChunkInspector.vue` | `70/200` | ChunkInspector |
 | `frontend/src/components/CompensationCard.vue` | `107/200` | CompensationCard |
 | `frontend/src/components/EvalManager.vue` | `163/200` | EvalManager |
@@ -105,11 +106,11 @@
 | `frontend/src/components/RetrievalComparePanel.vue` | `61/200` | RetrievalComparePanel |
 | `frontend/src/components/TracePanel.vue` | `94/200` | TracePanel |
 | `frontend/src/components/WorkspaceSidebar.vue` | `70/200` | WorkspaceSidebar |
-| `frontend/src/composables/useChatHistory.ts` | `198/200` | ChatRecord, ChatThread, useChatHistory |
+| `frontend/src/composables/useChatHistory.ts` | `199/200` | ChatRecord, ChatThread, useChatHistory |
 | `frontend/src/data/pkulawPresets.ts` | `52/200` | PkulawPreset, PKULAW_PRESETS, PKULAW_FIELD_ZH |
 | `frontend/src/main.ts` | `5/200` | - |
 | `frontend/src/utils/richCitation.ts` | `28/200` | escapeHtml, renderRichText |
-| `frontend/src/views/RagWorkspaceView.vue` | `194/200` | RagWorkspaceView |
+| `frontend/src/views/RagWorkspaceView.vue` | `199/200` | RagWorkspaceView |
 
 ## 4. Automated Test Suite (`backend/tests/`)
 
@@ -125,6 +126,7 @@
 | `backend/tests/test_012b_chat_api.py` | `3` | 012b 会话线程 REST 接口 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_012c_chat_sync.py` | `2` | 012c 前端线程同步 — 不可篡改考卷（TC-01 ~ TC-02，ACI 路标）。 |
 | `backend/tests/test_013a_case_cards_synthesis.py` | `3` | 013a 结构化案例/法条卡片与 synthesis 全景归纳 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
+| `backend/tests/test_013b_case_cards_ui.py` | `3` | 013b IMA 案例卡片 UI 接线 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_014a_group_isolation_repo.py` | `3` | 014a 库表分组字段与 Repo 可见性过滤 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_014b_group_isolation_api.py` | `3` | 014b API 分组隔离接线 — 不可篡改考卷（TC-01 ~ TC-03，ACI 路标）。 |
 | `backend/tests/test_agentic_002.py` | `8` | 002 Agentic RAG — 不可篡改考卷（TC-01 ~ TC-06）。 |

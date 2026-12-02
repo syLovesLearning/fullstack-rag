@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import type { ChatRecord } from '../composables/useChatHistory'
 import { renderRichText } from '../utils/richCitation'
+import CaseCardsPanel from './CaseCardsPanel.vue'
 import CompensationCard from './CompensationCard.vue'
 import TracePanel from './TracePanel.vue'
 
@@ -60,6 +61,7 @@ function onCiteClick(e: Event, msg: ChatRecord) {
           :refused="msg.refused"
           :mcp-fallback="msg.mcpFallback"
         />
+        <CaseCardsPanel v-if="msg.caseCards?.length" :cards="msg.caseCards" />
         <button class="trace-toggle" type="button" @click="toggleTrace(msg.id)">
           {{ expandedTrace[msg.id] ? '收起本轮 Trace' : '查看本轮 Trace' }}
         </button>
